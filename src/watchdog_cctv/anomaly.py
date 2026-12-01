@@ -1,0 +1,473 @@
+"""Owner-free theft alarm: a causal scene-anomaly scorer trained on UCF-Crime.
+
+The owner-protection FSM in engine.py only fires when an item it saw being
+carried is later handled by someone else. Shoplifting, burglary and robbery
+rarely show that story (no owner on screen, tiny items at 320x240), so this
+module adds a second, independent alarm path:
+
+1. Frame features. A frozen CLIP image encoder embeds frames sampled at
+   ``sample_fps``; embeddings are averaged into one feature per second of
+   source video ("snippet").
+2. Causal scorer. ``CausalAnomalyScorer`` maps the snippet sequence to a
+   per-second theft-anomaly score. It uses only causal (left-padded)
+   convolutions, so the score for second i depends on seconds <= i and a
+   live camera computes exactly the same values. The score for snippet i
+   becomes available at time i + 1 s.
+3. Weak supervision. UCF-Crime training videos only carry a video-level label
+   (theft category vs Normal). ``mil_loss`` is a multiple-instance objective:
+   the top-k scores of a theft video should be high, the top-k and every
+   snippet of a Normal video low, with smoothness and sparsity terms
+   (Sultani et al., CVPR 2018).
+4. Alarm policy. ``SceneAlarm`` turns scores into at most one alert per
+   episode: the smoothed score must stay at or above the threshold for
+   ``persistence_s`` while a tracked person is present; it re-arms after
+   ``clear_s`` below the threshold.
+
+Torch and open_clip are imported lazily so the rules engine stays
+dependency-free.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import threading
+from dataclasses import asdict, dataclass, fields
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from .types import Alert
+
+THEFT_CATEGORIES = ("Stealing", "Shoplifting", "Robbery", "Burglary")
+CLIP_MODEL = "ViT-B-16"
+CLIP_PRETRAINED = "openai"
+CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
+CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
+
+
+# ---------------------------------------------------------------------------
+# Frame features
+
+
+class FrameEncoder:
+    """Frozen CLIP image encoder on full frames (squashed to 224x224, no crop,
+    so events at the image border are kept). Thread-safe ``encode``."""
+
+    def __init__(self, device="cuda", model_name=CLIP_MODEL, pretrained=CLIP_PRETRAINED):
+        import open_clip
+        import torch
+
+        self.torch = torch
+        self.device = torch.device(device if device != "cuda" or torch.cuda.is_available() else "cpu")
+        model, _, _ = open_clip.create_model_and_transforms(model_name, pretrained=pretrained)
+        self.model = model.visual.to(self.device).eval()
+        self.half = self.device.type == "cuda"
+        if self.half:
+            self.model.half()
+        self.mean = torch.tensor(CLIP_MEAN, device=self.device).view(1, 3, 1, 1)
+        self.std = torch.tensor(CLIP_STD, device=self.device).view(1, 3, 1, 1)
+        self.name = f"{model_name}/{pretrained}"
+        self.lock = threading.Lock()
+
+    def encode(self, frames_rgb):
+        """frames_rgb: uint8 array [N, 224, 224, 3] -> float32 unit vectors [N, D]."""
+        torch = self.torch
+        with torch.inference_mode():
+            batch = torch.from_numpy(frames_rgb).to(self.device).permute(0, 3, 1, 2).float() / 255.0
+            batch = (batch - self.mean) / self.std
+            if self.half:
+                batch = batch.half()
+            with self.lock:
+                features = self.model(batch)
+            features = torch.nn.functional.normalize(features.float(), dim=-1)
+        return features.cpu().numpy()
+
+
+def extract_video_features(path, encoder, sample_fps=4.0, batch_size=64, fps=None):
+    """Per-second CLIP features for one video.
+
+    Returns (features float16 [seconds, D], info dict). Second i averages the
+    embeddings of frames sampled in [i, i + 1) on the source timeline
+    (frame index / FPS); seconds with no decodable frame repeat the previous
+    feature.
+    """
+    import cv2
+    import numpy as np
+
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        raise OSError(f"cannot open {path}")
+    source_fps = fps or capture.get(cv2.CAP_PROP_FPS) or 30.0
+    interval = 1.0 / sample_fps
+    next_sample = 0.0
+    sums, counts = {}, {}
+    pending_frames, pending_seconds = [], []
+
+    def flush():
+        if not pending_frames:
+            return
+        embeddings = encoder.encode(np.stack(pending_frames))
+        for second, embedding in zip(pending_seconds, embeddings):
+            if second in sums:
+                sums[second] += embedding
+                counts[second] += 1
+            else:
+                sums[second] = embedding.copy()
+                counts[second] = 1
+        pending_frames.clear()
+        pending_seconds.clear()
+
+    index = 0
+    while capture.grab():
+        timestamp = index / source_fps
+        # Same timestamp-based sampling as StreamingScene, so live == offline.
+        if timestamp + 1e-9 >= next_sample:
+            while next_sample <= timestamp + 1e-9:
+                next_sample += interval
+            ok, frame = capture.retrieve()
+            if ok:
+                frame = cv2.resize(frame, (224, 224), interpolation=cv2.INTER_AREA)
+                pending_frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+                pending_seconds.append(int(timestamp))
+                if len(pending_frames) >= batch_size:
+                    flush()
+        index += 1
+    flush()
+    capture.release()
+    if not sums:
+        raise OSError(f"no frames decoded from {path}")
+    seconds = max(sums) + 1
+    dim = next(iter(sums.values())).shape[0]
+    features = np.zeros((seconds, dim), dtype=np.float32)
+    last = None
+    for second in range(seconds):
+        if second in sums:
+            vector = sums[second] / counts[second]
+            last = vector / max(np.linalg.norm(vector), 1e-6)
+        if last is not None:
+            features[second] = last
+    first = min(sums)
+    features[:first] = features[first]
+    info = {"fps": source_fps, "frames": index, "seconds": seconds, "duration_seconds": index / source_fps}
+    return features.astype(np.float16), info
+
+
+# ---------------------------------------------------------------------------
+# Model and loss
+
+
+def _torch():
+    import torch
+
+    return torch
+
+
+def build_model(dim=512, hidden=128, kernel=5, dropout=0.3):
+    torch = _torch()
+    nn = torch.nn
+
+    class CausalAnomalyScorer(nn.Module):
+        """[B, T, D] snippet features -> [B, T] anomaly logits, causal in T."""
+
+        def __init__(self):
+            super().__init__()
+            self.config = {"dim": dim, "hidden": hidden, "kernel": kernel, "dropout": dropout}
+            self.inp = nn.Sequential(
+                nn.LayerNorm(dim), nn.Dropout(dropout), nn.Linear(dim, hidden), nn.GELU()
+            )
+            self.convs = nn.ModuleList(
+                nn.Conv1d(hidden, hidden, kernel, dilation=d) for d in (1, 2)
+            )
+            self.pads = [(kernel - 1) * d for d in (1, 2)]
+            self.drop = nn.Dropout(dropout)
+            self.out = nn.Linear(hidden, 1)
+
+        @property
+        def receptive_field(self):
+            return 1 + sum(self.pads)
+
+        def forward(self, x):
+            h = self.inp(x).transpose(1, 2)  # [B, H, T]
+            for conv, pad in zip(self.convs, self.pads):
+                h = h + torch.nn.functional.gelu(conv(torch.nn.functional.pad(h, (pad, 0))))
+                h = self.drop(h)
+            return self.out(h.transpose(1, 2)).squeeze(-1)
+
+    return CausalAnomalyScorer()
+
+
+def topk_mean(values, mask, fraction=1 / 16):
+    """Mean of the top max(1, ceil(fraction * valid length)) values per row."""
+    torch = _torch()
+    lengths = mask.sum(1)
+    masked = values.masked_fill(~mask, float("-inf"))
+    ordered = masked.sort(dim=1, descending=True).values
+    k = torch.clamp(torch.ceil(lengths.float() * fraction), min=1).long()
+    ranks = torch.arange(values.shape[1], device=values.device).unsqueeze(0)
+    keep = ranks < k.unsqueeze(1)
+    return (ordered.masked_fill(~keep, 0.0)).sum(1) / k
+
+
+def mil_loss(logits, mask, labels, fraction=1 / 16, normal_weight=0.5, smooth_weight=0.1, sparse_weight=0.01):
+    """Weakly supervised loss for a batch of whole videos.
+
+    logits, mask: [B, T]; labels: [B] float, 1 = theft video, 0 = Normal.
+    """
+    torch = _torch()
+    bce = torch.nn.functional.binary_cross_entropy_with_logits
+    top = topk_mean(logits, mask, fraction)
+    loss = bce(top, labels)
+    negative = labels < 0.5
+    if negative.any():
+        neg_logits = logits[negative][mask[negative]]
+        loss = loss + normal_weight * bce(neg_logits, torch.zeros_like(neg_logits))
+    positive = ~negative
+    if positive.any():
+        scores = torch.sigmoid(logits[positive])
+        pmask = mask[positive]
+        pair = pmask[:, 1:] & pmask[:, :-1]
+        if pair.any():
+            loss = loss + smooth_weight * ((scores[:, 1:] - scores[:, :-1]) ** 2)[pair].mean()
+        loss = loss + sparse_weight * scores[pmask].mean()
+    return loss
+
+
+def save(path, model, extra):
+    torch = _torch()
+    torch.save({"config": model.config, "state_dict": model.state_dict(), **extra}, path)
+
+
+def load(path, device="cpu"):
+    torch = _torch()
+    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    model = build_model(**checkpoint["config"])
+    model.load_state_dict(checkpoint["state_dict"])
+    model.to(device).eval()
+    return model, checkpoint
+
+
+def score_features(model, features, device="cpu"):
+    """Per-second probabilities for one video's feature array [T, D]."""
+    import numpy as np
+
+    torch = _torch()
+    with torch.inference_mode():
+        x = torch.from_numpy(np.asarray(features, dtype=np.float32)).unsqueeze(0).to(device)
+        return torch.sigmoid(model(x))[0].cpu().numpy()
+
+
+# ---------------------------------------------------------------------------
+# Alarm policy
+
+
+@dataclass(frozen=True)
+class AlarmPolicy:
+    threshold: float = 0.5
+    persistence_s: float = 2.0
+    clear_s: float = 5.0
+    smoothing_s: float = 3.0
+    require_person: bool = True
+
+    def __post_init__(self):
+        if not 0 < self.threshold < 1:
+            raise ValueError("threshold must be in (0, 1)")
+        for name in ("persistence_s", "clear_s"):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be positive")
+        if self.smoothing_s < 1:
+            raise ValueError("smoothing_s must be at least 1 (one snippet)")
+
+    @classmethod
+    def from_dict(cls, payload):
+        known = {field.name for field in fields(cls)}
+        return cls(**{key: value for key, value in payload.items() if key in known})
+
+
+class SceneAlarm:
+    """Causal scene-level alarm. ``update`` once per snippet, in time order.
+
+    timestamp: when the snippet's score became available (snippet end).
+    people: {track_id: frames seen} for person tracks visible during the snippet.
+    """
+
+    def __init__(self, policy: AlarmPolicy, camera_id="camera-1"):
+        self.policy = policy
+        self.camera_id = camera_id
+        self.alpha = 2.0 / (policy.smoothing_s + 1.0)
+        self.smoothed = None
+        self.above_since = None
+        self.below_since = None
+        self.armed = True
+        self.people = {}
+
+    def update(self, timestamp, score, people=None):
+        p = self.policy
+        self.smoothed = score if self.smoothed is None else self.alpha * score + (1 - self.alpha) * self.smoothed
+        people = people or {}
+        present = bool(people) or not p.require_person
+        if self.smoothed >= p.threshold and present:
+            self.below_since = None
+            if self.above_since is None:
+                self.above_since = timestamp
+                self.people = {}
+            for track_id, count in people.items():
+                self.people[track_id] = self.people.get(track_id, 0) + count
+            if self.armed and timestamp - self.above_since + 1e-9 >= p.persistence_s:
+                self.armed = False
+                actor = max(self.people, key=self.people.get) if self.people else None
+                return Alert(
+                    event_id=uuid4().hex,
+                    camera_id=self.camera_id,
+                    item_track_id=None,
+                    owner_track_id=None,
+                    actor_track_id=actor,
+                    cue_timestamp=self.above_since,
+                    decision_timestamp=timestamp,
+                    dispatch_timestamp=datetime.now(timezone.utc).isoformat(),
+                    risk_score=round(float(self.smoothed), 4),
+                    trigger_reason="scene_theft_anomaly",
+                )
+            return None
+        self.above_since = None
+        if self.below_since is None:
+            self.below_since = timestamp
+        if timestamp - self.below_since + 1e-9 >= p.clear_s:
+            self.armed = True
+        return None
+
+
+def people_per_second(frames, seconds):
+    """[{person track_id: frames seen}] for each second [i, i + 1) of the source."""
+    buckets = [dict() for _ in range(seconds)]
+    for frame in frames:
+        second = int(frame.timestamp)
+        if 0 <= second < seconds:
+            bucket = buckets[second]
+            for observation in frame.observations:
+                if observation.kind == "person":
+                    bucket[observation.track_id] = bucket.get(observation.track_id, 0) + 1
+    return buckets
+
+
+def run_scene_alarm(scores, policy, people=None, camera_id="evaluation"):
+    """Alerts for one video. scores[i] covers [i, i + 1) and is decided at i + 1."""
+    alarm = SceneAlarm(policy, camera_id)
+    alerts = []
+    for second, score in enumerate(scores):
+        alert = alarm.update(second + 1.0, float(score), people[second] if people is not None else None)
+        if alert is not None:
+            alerts.append(alert)
+    return alerts
+
+
+class SceneScorer:
+    """Load a train_anomaly run folder: model, feature standardization, policy."""
+
+    def __init__(self, run, device="cpu"):
+        run = Path(run)
+        self.model, checkpoint = load(run / "model.pt", device)
+        self.device = device
+        self.policy = AlarmPolicy.from_dict(checkpoint.get("policy", {}))
+        self.encoder_name = checkpoint.get("encoder", f"{CLIP_MODEL}/{CLIP_PRETRAINED}")
+        self.sample_fps = checkpoint.get("sample_fps", 4.0)
+
+    def scores(self, features):
+        return score_features(self.model, features, self.device)
+
+
+class StreamingScene:
+    """Live scene alarm for ``watchdog video``: same features, model and policy
+    as the offline path. ``observe`` takes each (Frame, BGR image) in order and
+    returns alerts decided at that frame; ``finish`` closes the last second.
+    Frames are sampled by source timestamp every 1 / sample_fps seconds.
+    """
+
+    def __init__(self, run, device="cuda", camera_id="camera-1", encoder=None):
+        self.scorer = SceneScorer(run)
+        self.encoder = encoder or FrameEncoder(device)
+        self.alarm = SceneAlarm(self.scorer.policy, camera_id)
+        self.interval = 1.0 / float(self.scorer.sample_fps or 4.0)
+        self.window = self.scorer.model.receptive_field
+        self.next_sample = 0.0
+        self.second = 0
+        self.total = None
+        self.count = 0
+        self.people = {}
+        self.history = []
+        self.last_feature = None
+        self.last_score = None
+
+    def observe(self, frame, image):
+        import cv2
+
+        alerts = []
+        while frame.timestamp >= self.second + 1:
+            alerts += self._close_second()
+        if image is not None and frame.timestamp + 1e-9 >= self.next_sample:
+            small = cv2.resize(image, (224, 224), interpolation=cv2.INTER_AREA)
+            embedding = self.encoder.encode(cv2.cvtColor(small, cv2.COLOR_BGR2RGB)[None])[0]
+            self.total = embedding if self.total is None else self.total + embedding
+            self.count += 1
+            while self.next_sample <= frame.timestamp + 1e-9:
+                self.next_sample += self.interval
+        for observation in frame.observations:
+            if observation.kind == "person":
+                self.people[observation.track_id] = self.people.get(observation.track_id, 0) + 1
+        return alerts
+
+    def finish(self):
+        return self._close_second() if self.count or self.people else []
+
+    def _close_second(self):
+        import numpy as np
+
+        if self.count:
+            mean = self.total / self.count
+            self.last_feature = mean / max(np.linalg.norm(mean), 1e-6)
+        alerts = []
+        if self.last_feature is not None:
+            self.history.append(self.last_feature.astype(np.float16).astype(np.float32))
+            self.history = self.history[-self.window:]
+            self.last_score = float(self.scorer.scores(np.stack(self.history))[-1])
+            alert = self.alarm.update(self.second + 1.0, self.last_score, self.people)
+            if alert is not None:
+                alerts.append(alert)
+        self.second += 1
+        self.total, self.count, self.people = None, 0, {}
+        return alerts
+
+
+def write_json(path, payload):
+    Path(path).write_text(json.dumps(payload, indent=1, default=_default) + "\n", encoding="utf-8")
+
+
+def _default(value):
+    if hasattr(value, "item"):
+        return value.item()
+    if hasattr(value, "__dataclass_fields__"):
+        return asdict(value)
+    raise TypeError(type(value).__name__)
+
+
+def roc_auc(labels, scores):
+    """Rank-based AUROC without scikit-learn; None when one class is missing."""
+    pairs = sorted(zip(scores, labels))
+    positives = sum(1 for label in labels if label)
+    negatives = len(labels) - positives
+    if not positives or not negatives:
+        return None
+    rank_sum = 0.0
+    i = 0
+    while i < len(pairs):
+        j = i
+        while j < len(pairs) and pairs[j][0] == pairs[i][0]:
+            j += 1
+        average_rank = (i + j + 1) / 2
+        rank_sum += average_rank * sum(1 for k in range(i, j) if pairs[k][1])
+        i = j
+    return (rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
+
+
+def isfinite_or_none(value):
+    return value if value is not None and math.isfinite(value) else None

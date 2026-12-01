@@ -52,26 +52,51 @@ def virat_rows(raw):
 
 
 def ucf_rows(raw):
+    """Rows for the official UCF-Crime splits.
+
+    Reads UCF_Crimes.zip when present. Without it (a subset fetched by
+    scripts/download_ucf_subset.py), the split lists come from the extracted
+    Anomaly_Detection_splits folder and only downloaded videos get a path.
+    """
     root = raw / "ucf_crime"
-    with zipfile.ZipFile(root / "UCF_Crimes.zip") as archive:
-        sizes = {info.filename: info.file_size for info in archive.infolist()}
-        rows = []
-        for split, listing in (("train", "Anomaly_Train.txt"), ("test", "Anomaly_Test.txt")):
-            text = archive.read(f"UCF_Crimes/Anomaly_Detection_splits/{listing}").decode()
-            for entry in text.split():
-                member = f"UCF_Crimes/Videos/{entry}"
-                folder, filename = entry.split("/")
-                rows.append(
-                    {
-                        "dataset": "ucf_crime",
-                        "clip_id": filename.removesuffix(".mp4"),
-                        "split": split,
-                        "category": "Normal" if "Normal" in folder else folder,
-                        "video_path": (root / member).relative_to(raw.parent).as_posix(),
-                        "video_bytes": sizes[member],
-                        "annotation_path": "annotations/ucf_crime_temporal.json" if split == "test" else "",
-                    }
-                )
+    zip_path = root / "UCF_Crimes.zip"
+    if zip_path.exists():
+        with zipfile.ZipFile(zip_path) as archive:
+            sizes = {info.filename: info.file_size for info in archive.infolist()}
+            listings = {
+                split: archive.read(f"UCF_Crimes/Anomaly_Detection_splits/{name}").decode()
+                for split, name in (("train", "Anomaly_Train.txt"), ("test", "Anomaly_Test.txt"))
+            }
+    else:
+        splits = root / "UCF_Crimes" / "Anomaly_Detection_splits"
+        listings = {
+            split: (splits / name).read_text()
+            for split, name in (("train", "Anomaly_Train.txt"), ("test", "Anomaly_Test.txt"))
+        }
+        sizes = None
+    rows = []
+    for split, text in listings.items():
+        for entry in text.split():
+            member = f"UCF_Crimes/Videos/{entry}"
+            folder, filename = entry.split("/")
+            video = root / member
+            if sizes is not None:
+                path, size = video.relative_to(raw.parent).as_posix(), sizes[member]
+            elif video.exists():
+                path, size = video.relative_to(raw.parent).as_posix(), video.stat().st_size
+            else:
+                path, size = "", ""
+            rows.append(
+                {
+                    "dataset": "ucf_crime",
+                    "clip_id": filename.removesuffix(".mp4"),
+                    "split": split,
+                    "category": "Normal" if "Normal" in folder else folder,
+                    "video_path": path,
+                    "video_bytes": size,
+                    "annotation_path": "annotations/ucf_crime_temporal.json" if split == "test" else "",
+                }
+            )
     return rows
 
 
