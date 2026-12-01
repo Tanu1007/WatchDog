@@ -124,7 +124,7 @@ def by_category(results, test):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--features", type=Path, required=True)
+    parser.add_argument("--features", type=Path, nargs="+", required=True, help="same folders, same order as training")
     parser.add_argument("--predictions", type=Path, required=True)
     parser.add_argument("--runs-root", type=Path, required=True, help="holds fold0..4 and inner/k*_x*")
     parser.add_argument("--folds", type=int, default=5)
@@ -172,7 +172,7 @@ def main():
     test, fold_scores = {}, [dict() for _ in folds]
     for row in rows:
         clip = row["clip_id"]
-        features = np.load(args.features / f"{clip}.npy")
+        features = anomaly.load_features(args.features, clip)
         per_model = [s.scores(features) for s in scorers]
         for k, s in enumerate(per_model):
             fold_scores[k][clip] = s

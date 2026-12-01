@@ -81,7 +81,7 @@ def main():
     parser.add_argument("--hop", type=int, default=15, help="ST-LSTM scoring cadence in frames")
     parser.add_argument("--binding-threshold", type=float, help="override the ST-LSTM run's binding threshold")
     parser.add_argument("--anomaly", type=Path, help="train_anomaly run folder (scene alarm)")
-    parser.add_argument("--features", type=Path, help="extract_ucf_features output folder")
+    parser.add_argument("--features", type=Path, nargs="+", help="extract_ucf_features output folder(s), same order as training")
     parser.add_argument("--alarms", choices=("owner", "scene", "both"), help="default: both with --anomaly, else owner")
     parser.add_argument("--threshold", type=float, help="override the scene alarm threshold")
     parser.add_argument("--no-person-gate", action="store_true", help="scene alarm without the person-present gate")
@@ -127,7 +127,7 @@ def main():
             _, owner_alerts, _ = evaluation.run_engine(frames, rules, **engine_options_for(frames))
             alerts += owner_alerts
         if scorer is not None:
-            features = np.load(args.features / f"{clip}.npy")
+            features = anomaly.load_features(args.features, clip)
             scores = scorer.scores(features)
             for second, score in enumerate(scores):
                 second_scores.append(float(score))

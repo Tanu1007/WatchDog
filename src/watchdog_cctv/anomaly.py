@@ -163,7 +163,28 @@ def _torch():
     return torch
 
 
-def build_model(dim=512, hidden=128, kernel=5, dropout=0.3):
+def load_features(dirs, clip_id):
+    """One video's per-second features from one or more feature folders,
+    trimmed to the shortest and concatenated (float16, [seconds, total dim])."""
+    import numpy as np
+
+    arrays = [np.load(Path(d) / f"{clip_id}.npy") for d in dirs]
+    length = min(len(a) for a in arrays)
+    return np.concatenate([a[:length].astype(np.float16) for a in arrays], axis=1)
+
+
+def feature_specs(dirs):
+    """What each feature folder holds (its encoder.json), in concatenation order."""
+    specs = []
+    for d in dirs:
+        meta = Path(d) / "encoder.json"
+        payload = json.loads(meta.read_text()) if meta.exists() else {}
+        payload.setdefault("kind", "clip")
+        specs.append(payload)
+    return specs
+
+
+def build_model(dim=512, hidden=128, kernel=5, dropout=0.3, dilations=(1, 2)):
     torch = _torch()
     nn = torch.nn
 
@@ -172,14 +193,16 @@ def build_model(dim=512, hidden=128, kernel=5, dropout=0.3):
 
         def __init__(self):
             super().__init__()
-            self.config = {"dim": dim, "hidden": hidden, "kernel": kernel, "dropout": dropout}
+            self.config = {"dim": dim, "hidden": hidden, "kernel": kernel, "dropout": dropout,
+                           "dilations": list(dilations)}
             self.inp = nn.Sequential(
                 nn.LayerNorm(dim), nn.Dropout(dropout), nn.Linear(dim, hidden), nn.GELU()
             )
+            # More dilations = longer causal memory: (1, 2) sees 13 s, (1, 2, 4, 8) 61 s.
             self.convs = nn.ModuleList(
-                nn.Conv1d(hidden, hidden, kernel, dilation=d) for d in (1, 2)
+                nn.Conv1d(hidden, hidden, kernel, dilation=d) for d in dilations
             )
-            self.pads = [(kernel - 1) * d for d in (1, 2)]
+            self.pads = [(kernel - 1) * d for d in dilations]
             self.drop = nn.Dropout(dropout)
             self.out = nn.Linear(hidden, 1)
 
@@ -453,6 +476,7 @@ class SceneScorer:
         self.receptive_field = max(m.receptive_field for m in self.models)
         self.encoder_name = checkpoint.get("encoder", f"{CLIP_MODEL}/{CLIP_PRETRAINED}")
         self.sample_fps = checkpoint.get("sample_fps", 4.0)
+        self.feature_specs = checkpoint.get("feature_specs") or [{"kind": "clip"}]
 
     def scores(self, features):
         import numpy as np
@@ -467,9 +491,22 @@ class StreamingScene:
     Frames are sampled by source timestamp every 1 / sample_fps seconds.
     """
 
-    def __init__(self, run, device="cuda", camera_id="camera-1", encoder=None):
+    def __init__(self, run, device="cuda", camera_id="camera-1", encoder=None, extras=None):
         self.scorer = SceneScorer(run)
         self.encoder = encoder or FrameEncoder(device)
+        # Extra feature kinds (person crops, motion) the model was trained with,
+        # computed by the same featurizers as offline extraction.
+        if extras is None:
+            from . import features as feature_module
+
+            extras = [
+                feature_module.build(spec["kind"], self.encoder, device,
+                                     **{k: v for k, v in spec.items() if k not in ("kind", "encoder")})
+                for spec in self.scorer.feature_specs if spec["kind"] != "clip"
+            ]
+        self.extras = extras
+        self.extra_values = [dict() for _ in extras]
+        self.extra_last = [None for _ in extras]
         self.alarm = SceneAlarm(self.scorer.policy, camera_id)
         self.interval = 1.0 / float(self.scorer.sample_fps or 4.0)
         self.window = self.scorer.receptive_field
@@ -486,6 +523,10 @@ class StreamingScene:
         import cv2
 
         alerts = []
+        if image is not None:
+            for extra, values in zip(self.extras, self.extra_values):
+                extra.push(frame.timestamp, image)
+                values.update(extra.flush())
         while frame.timestamp >= self.second + 1:
             alerts += self._close_second()
         if image is not None and frame.timestamp + 1e-9 >= self.next_sample:
@@ -501,6 +542,8 @@ class StreamingScene:
         return alerts
 
     def finish(self):
+        for extra, values in zip(self.extras, self.extra_values):
+            values.update(extra.flush(final=True))
         return self._close_second() if self.count or self.people else []
 
     def _close_second(self):
@@ -510,8 +553,15 @@ class StreamingScene:
             mean = self.total / self.count
             self.last_feature = mean / max(np.linalg.norm(mean), 1e-6)
         alerts = []
+        parts = [self.last_feature]
+        for i, (extra, values) in enumerate(zip(self.extras, self.extra_values)):
+            if self.second in values:
+                self.extra_last[i] = values.pop(self.second)
+            parts.append(self.extra_last[i] if self.extra_last[i] is not None
+                         else np.zeros(extra.dim, dtype=np.float32))
         if self.last_feature is not None:
-            self.history.append(self.last_feature.astype(np.float16).astype(np.float32))
+            vector = np.concatenate(parts) if self.extras else self.last_feature
+            self.history.append(vector.astype(np.float16).astype(np.float32))
             self.history = self.history[-self.window:]
             self.last_score = float(self.scorer.scores(np.stack(self.history))[-1])
             alert = self.alarm.update(self.second + 1.0, self.last_score, self.people)

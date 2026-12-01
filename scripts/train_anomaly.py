@@ -39,15 +39,17 @@ from watchdog_cctv import anomaly
 
 
 def load_split(data, features, categories):
+    """features: list of feature folders, concatenated per second (anomaly.load_features).
+    Arrays stay float16 in memory (converted per batch) so combined features fit in RAM."""
     with (data / "splits.csv").open(encoding="utf-8") as source:
         rows = [
             r for r in csv.DictReader(source)
             if r["dataset"] == "ucf_crime" and r["split"] == "train" and r["category"] in categories
-            and (features / f"{r['clip_id']}.npy").exists()
+            and all((d / f"{r['clip_id']}.npy").exists() for d in features)
         ]
     videos = []
     for r in rows:
-        array = np.load(features / f"{r['clip_id']}.npy").astype(np.float32)
+        array = anomaly.load_features(features, r["clip_id"])
         videos.append({
             "clip_id": r["clip_id"],
             "category": r["category"],
@@ -106,7 +108,7 @@ def evaluate(model, videos, device, smoothing_s):
     scores = {}
     with torch.inference_mode():
         for v in videos:
-            x = torch.from_numpy(v["features"]).unsqueeze(0).to(device)
+            x = torch.from_numpy(v["features"].astype(np.float32)).unsqueeze(0).to(device)
             logits = model(x)
             mask = torch.ones_like(logits, dtype=torch.bool)
             label = torch.tensor([v["label"]], device=device)
@@ -152,7 +154,10 @@ def calibrate(videos, scores, policy, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--features", type=Path, required=True)
+    parser.add_argument("--features", type=Path, nargs="+", required=True,
+                        help="one or more feature folders (e.g. global CLIP, person crops, motion)")
+    parser.add_argument("--dilations", type=int, nargs="+", default=[1, 2],
+                        help="causal conv dilations; 1 2 = 13 s memory, 1 2 4 8 = 61 s")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--categories", nargs="+", default=[*anomaly.THEFT_CATEGORIES, "Normal"])
     parser.add_argument("--folds", type=int, default=5)
@@ -207,7 +212,8 @@ def main():
         flush=True,
     )
     dim = videos[0]["features"].shape[1]
-    model = anomaly.build_model(dim=dim, hidden=args.hidden, dropout=args.dropout).to(args.device)
+    model = anomaly.build_model(dim=dim, hidden=args.hidden, dropout=args.dropout,
+                                dilations=tuple(args.dilations)).to(args.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     steps_per_epoch = math.ceil(max(len(positives), len(negatives)) / (args.batch // 2))
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs * steps_per_epoch)
@@ -263,11 +269,13 @@ def main():
     metrics, scores = evaluate(model, val, args.device, args.smoothing)
     threshold, curve, hours = calibrate(val, scores, policy, args.target_fa_per_hour)
     policy = replace(policy, threshold=threshold)
-    encoder = json.loads((args.features / "encoder.json").read_text()) if (args.features / "encoder.json").exists() else {}
+    specs = anomaly.feature_specs(args.features)
+    encoder = specs[0]
     anomaly.save(args.output / "model.pt", model.cpu(), {
         "policy": asdict(policy),
         "encoder": encoder.get("encoder"),
         "sample_fps": encoder.get("sample_fps"),
+        "feature_specs": specs,
         "seed": args.seed,
         "fold": args.fold,
         "folds": args.folds,
