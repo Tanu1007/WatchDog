@@ -96,3 +96,11 @@ By category (both alarms): Stealing 2–4 of 7, Burglary 3–5 of 15, Robbery 0�
 - **Shoplifting is still the weak spot** (concealment is subtle at 320×240).
 - **Hybrid ST-LSTM binding:** the stricter-threshold option exists but is unmeasured here.
 - Reports: `docs/logs/ucf_v2_*.json`, `docs/logs/anomaly_*`. Reproduce: `docs/SETUP.md` section 10b.
+
+## Update (1 Dec 2026): alarm timing, ensemble, all 800 training Normal videos
+
+The honest (nested cross-validation) estimate is now **21.9 ± 1.3 of 52** theft windows, up from 10.0, with 2.2 false alerts in 6 h of Normal video (0.37/h, within target).
+
+The deployed ensemble gets 23/52 with 1 Normal false alert. By category: Stealing 6/7, Shoplifting 7/25, Burglary 9/15, Robbery 1/5.
+
+Trade-off: re-alerting every 10 s adds many repeat alerts inside theft videos (79 in 1.67 h). Re-alerting every 30 s gives 21/52 with 44. See WORKLOG Parts 4–5.

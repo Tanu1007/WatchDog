@@ -403,6 +403,35 @@ Reading:
 3. **The ensemble is the deployed model.** It matches the single models on detection, with fewer stray alerts and no fold-to-fold lottery (single models ranged 7–13).
 4. **The bottleneck is still the per-second scores.** Most missed thefts are never scored highly, especially Shoplifting. The next levers are the extra Normal training data (downloading now) and person-centred features.
 
+### Part 5: all 800 training Normal videos (1 Dec 2026)
+
+**What changed:**
+- **Data:** downloaded the other 560 training Normal videos (58 GB), so all 800 are now used. Features for 69.1 h of new video took 28.6 min.
+- **Retraining:** the same recipe as Part 4 (5 folds, 20 inner models, timing search), written to `runs/anomaly_n800`.
+- **Calibration data:** threshold calibration now uses 87.8 h of out-of-fold training Normal video (was 18.7 h).
+
+| Scene alarm (test split) | Thefts detected (of 52) | Normal false alerts (6.0 h) | Stray alerts in theft videos |
+| --- | --- | --- | --- |
+| 240 Normal, ensemble, tuned (nested CV) — Part 4 | 11.2 ± 0.8 | 0 | 16.4 |
+| 800 Normal, single models, old timing | 13.8 (13–15) | 2 | 24.6 |
+| 800 Normal, single models, tuned (nested CV) | 15.7 ± 0.5 | 0.5 | 46.0 |
+| **800 Normal, ensemble, tuned (nested CV)** | **21.9 ± 1.3** | **2.2 (0.37/h)** | 78.5 |
+| 800 Normal, ensemble, deployed (timing chosen on all test videos; optimistic) | 23 | 1 (0.17/h) | 79 (incl. 1 owner-alarm) |
+
+Deployed ensemble (`runs/anomaly_n800/ensemble`): threshold 0.928, persistence 2 s, reset 2 s, smoothing 1 s, re-alert every 10 s. By category: Stealing 6/7, Shoplifting 7/25, Burglary 9/15, Robbery 1/5. Median lead 9 s. Per-second AUROC 0.914.
+
+Reading:
+1. **More Normal data is the biggest single gain so far.** The honest estimate roughly doubles (11.2 → 21.9 of 52) and Normal false alerts stay within the 0.5/h target. With 4.7× more calibration video, the threshold is set less defensively, and the models vary much less (single models 13–15, before 7–13).
+2. **The cost is alerts inside theft videos.** Re-alerting every 10 s repeats alerts through long suspicious stretches: 61 of 79 fire before the labelled window and 25 lie within 30 s of one. From the full grid, for information only:
+
+   | Re-alert setting | Thefts detected | Stray alerts in theft videos |
+   | --- | --- | --- |
+   | Every 30 s | 21 | 44 |
+   | Off | 15 | ≈30 |
+
+   This trade-off is a product decision (how many repeat alerts an operator sees during one incident).
+3. Per-second AUROC fell slightly (0.925 → 0.914) while alarm-level detection rose. The extra Normal data mainly improved calibration of the score's high tail, which is what the alarm uses.
+
 ## Decisions and why
 
 | Decision | Why |

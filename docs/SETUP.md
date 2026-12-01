@@ -223,6 +223,8 @@ python -m pip install -e ".[vision,eval,stlstm,anomaly]"   # adds open_clip_torc
 
 # Theft-focused subset (≈32 GB) straight out of the remote zip; no 103 GB download. Resumable.
 python scripts\download_ucf_subset.py --output "$DATA\raw\ucf_crime" --workers 6
+# Best results: all 800 training Normal videos (+58 GB, ≈90 GB in total). Re-running only fetches what is missing.
+python scripts\download_ucf_subset.py --output "$DATA\raw\ucf_crime" --workers 6 --train-normal 800
 python scripts\build_manifest.py --data $DATA --verify     # works without UCF_Crimes.zip
 
 # Per-second CLIP ViT-B/16 features (≈70x real time per video on an RTX 5060; 4 threads)

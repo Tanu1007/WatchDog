@@ -103,3 +103,18 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 - **Live check:** `watchdog video --anomaly runs\anomaly\ensemble` on Robbery048 alerted at 22.0 s, the same as offline.
 - **Conclusion:** a small real gain. The per-second scores are now the bottleneck, which points to more Normal data (step 10, downloading) and person-centred features.
 - Undo: to get the old behaviour, point `--anomaly` at `runs\anomaly\fold0` (the fold models are unchanged); the code is in the next commit.
+- Download finished at 14:59: 1,361/1,361 files, 89.6 GB, `DOWNLOAD_OK` (all CRCs verified). All 800 training Normal videos are now on disk.
+
+### 12. Retrain with 800 training Normal videos (started 14:59)
+- `C:\watchdog-data\pipeline_n800.sh` runs: manifest → features for the new videos → 5 folds plus pooled calibration → 20 inner models → timing search.
+- Everything is written to `C:\watchdog-data\runs\anomaly_n800\`; the 240-Normal models in `runs\anomaly\` are left as they are. Log: `C:\watchdog-data\pipeline_n800.log`.
+- Pipeline stages:
+  - features: 560 videos, 69.1 h of video, 28.6 min (15:27)
+  - 5 folds plus calibration: 87.8 h pooled out-of-fold Normal, threshold 0.875 (15:31)
+  - 20 inner models (15:42)
+  - timing search (15:42)
+- **Results** (copied to `docs/logs/anomaly_n800_*`, `ucf_v4_both_ensemble_n800.json`):
+  - **Honest (nested CV):** the ensemble with tuned timing finds 21.9 ± 1.3 of 52 thefts (step 11: 11.2), with 2.2 Normal false alerts in 6 h (0.37/h, within target) and 78.5 stray alerts in theft videos (step 11: 16.4).
+  - **Deployed** `runs\anomaly_n800\ensemble`: 23/52 and 1 Normal false alert. Stealing 6/7, Shoplifting 7/25, Burglary 9/15, Robbery 1/5.
+- **Open decision for the user:** how often to re-alert. Every 10 s → 23 thefts, 79 stray alerts in theft videos; every 30 s → 21, 44; off → 15, ≈30.
+- Undo: point `--anomaly` back at `runs\anomaly\ensemble` (240-Normal, step 11). Nothing in `runs\anomaly` was changed.
