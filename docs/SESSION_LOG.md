@@ -15,7 +15,8 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | Scene alarm v1 + docs | `5058f88` | Results 7–13/52, 0 Normal false alerts |
 | Timing + ensemble | `ee4addc` | Ensemble 11.2/52 (CV), 14/52 deployed, 0 Normal false alerts |
 | 800 Normal videos | `71c9b03` | Ensemble 21.9/52 (CV), 23/52 deployed, 0.17–0.37 Normal FA/h (models in `runs\anomaly_n800`) |
-| **Re-alert 30 s (current)** | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
+| Re-alert 30 s (deployed) | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
+| Round 1+2 code | `296d36a` | Longer memory, person-crop and motion features, resumable plan (results pending) |
 
 ---
 
@@ -151,3 +152,32 @@ A running, step-by-step record of everything done in the Claude Code sessions on
   - `runs\anomaly\ensemble_realert30`: zero Normal false alerts, 13/52.
   - `runs\anomaly_n800\ensemble`: re-alert 10 s, 23/52, 79 stray alerts.
 - Offered but not started: a stricter threshold on the n800 model to regain margin under the 0.5/h false-alert target.
+
+### 16. Rounds 1 and 2 to catch more thefts in every category (user request, started 16:50)
+- **Round 1:**
+  - **(a) Longer memory:** 13 s (current), 61 s and 125 s causal context.
+  - **(b) Person crops:** CLIP on enlarged crops around YOLO11n person boxes, mainly for shoplifting.
+- **Round 2:** motion features, S3D (Kinetics-400) on the last 2 s, alone and together with person crops.
+- **Protocol (same as before, for every variant):**
+  - 5 folds on the train split with all 800 Normal videos
+  - pooled out-of-fold calibration, ≤ 0.5 false alerts/h
+  - 20 inner models
+  - timing search with re-alert fixed at 30 s (nested CV over test videos)
+  - end-to-end evaluation of the ensemble
+  - **Selection** between variants uses only training data (held-out training theft videos that alert). Test numbers are reported for every variant but not used to choose.
+- **Code:** commit `296d36a` (`features.py`, `--dilations`, multi-folder `--features`, `extract_ucf_features.py --kind`, `scripts/run_improvement_plan.py`). 69/69 tests pass.
+- **Baseline reuse:** the 13 s variant is the deployed recipe, so its runs were copied from `runs\anomaly_n800` into `runs\exp\mem13` rather than retrained.
+- **Outputs:**
+  - experiments: `C:\watchdog-data\runs\exp\<name>`
+  - new features: `features\ucf_person_b16`, `features\ucf_motion_s3d`
+  - reports: `eval\exp_<name>_both.json`
+  - summary: `runs\exp\summary.json`
+
+#### RESUME INSTRUCTIONS (for any new session or after a restart)
+1. Read `C:\watchdog-data\runs\exp\status.json` and the tail of `runs\exp\plan.log`.
+2. If `state` is `running`, check that the `pid` is alive (`Get-Process -Id <pid>`). If it is, just wait.
+3. If the process is gone and `state` is not `done`, restart it with:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\watchdog-data\start_plan.ps1`
+   Finished stages are skipped automatically.
+4. If `state` starts with `failed`, read the stage log in `runs\exp\logs\` and fix the cause before restarting.
+5. When `state` is `done`, write up `runs\exp\summary.json` here and in WORKLOG, then ask the user whether to make the recommended ensemble the default. The README still points at `runs\anomaly_n800\ensemble_realert30` until they agree.
