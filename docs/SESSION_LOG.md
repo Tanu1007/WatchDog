@@ -13,6 +13,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | Before any work here | `c80becb` (`main`) | Owner alarm only; UCF 0/52 |
 | Scene alarm v1 | `76d3ad8` | Code for the owner-free scene alarm |
 | Scene alarm v1 + docs | `5058f88` | Results 7–13/52, 0 Normal false alerts |
+| Timing + ensemble | `ee4addc` | Ensemble 11.2/52 (CV), 14/52 deployed, 0 Normal false alerts |
 
 ---
 
