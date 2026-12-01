@@ -183,3 +183,18 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 5. When `state` is `done`, write up `runs\exp\summary.json` here and in WORKLOG, then ask the user whether to make the recommended ensemble the default. The README still points at `runs\anomaly_n800\ensemble_realert30` until they agree.
 - **Auto-resume:** an hourly scheduled task, "WatchDog: resume scene-alarm improvement plan" (id `watchdog-improvement-plan-resume`, at :21 past each hour; saved in Auto mode), follows the resume instructions above. It restarts the job if it stopped, and once everything finishes it writes up the results (step 17), commits locally without pushing, and leaves the default model unchanged. It runs while the Claude app is open; if the app was closed, it runs when the app next opens.
 - Started 16:50. Person-crop extraction runs at about 100× real time (1,350 videos), alongside the 61 s and 125 s memory training. Motion extraction follows. Estimated total: 4–6 h.
+
+### 16a. Failure, fix and pause (17:03–17:10)
+- At 16:52 the first 61 s-memory fold failed while saving `metrics.json`: the multi-folder `--features` list holds Windows paths, which the JSON writer could not save. The model trained fine; only the report write failed.
+- A second bug: after that failure the orchestrator released its lock while person-crop extraction kept running inside it.
+- Fixed:
+  - `anomaly._default` now writes paths as strings, with a test.
+  - `run_improvement_plan.py` waits for extraction to finish before releasing the lock.
+  - Tests: 70/70 pass.
+- Stopped the job: 194 of 1,350 person-crop feature files were done, with no partial files.
+- **Paused at the user's request (17:10):** nothing is running.
+  - `runs\exp\status.json` has `"state": "paused"`.
+  - The hourly scheduled task `watchdog-improvement-plan-resume` is **disabled**.
+- **To resume later:**
+  1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File C:\watchdog-data\start_plan.ps1`. It continues from the 194 saved files and retrains mem61 fold0, whose report write had failed.
+  2. Re-enable the scheduled task from the app's Scheduled section, or ask Claude to.

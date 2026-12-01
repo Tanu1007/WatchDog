@@ -577,6 +577,8 @@ def write_json(path, payload):
 
 
 def _default(value):
+    if isinstance(value, Path):
+        return str(value)
     if hasattr(value, "item"):
         return value.item()
     if hasattr(value, "__dataclass_fields__"):

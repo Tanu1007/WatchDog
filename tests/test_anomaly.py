@@ -254,5 +254,18 @@ class StreamingTest(unittest.TestCase):
             np.testing.assert_allclose(streamed, offline, atol=1e-4)
 
 
+
+class WriteJsonTest(unittest.TestCase):
+    def test_write_json_handles_paths_in_lists(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "m.json"
+            anomaly.write_json(target, {"features": [Path("a") / "b", Path("c")]})
+            self.assertEqual(len(json.loads(target.read_text())["features"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

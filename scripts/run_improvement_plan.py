@@ -182,6 +182,7 @@ def main():
         experiments[name] = (plan.root / name, features, dilations,
                              args.data / "eval" / f"exp_{name}_both.json")
 
+    extractor = None
     try:
         # Lane B (GPU-heavy extraction) runs alongside lane A (light training).
         errors = []
@@ -237,6 +238,10 @@ def main():
         summarize(plan, experiments)
         return 1
     finally:
+        # Never release the lock while extraction is still running in this process.
+        if extractor is not None and extractor.is_alive():
+            plan.log("waiting for feature extraction to finish before exiting")
+            extractor.join()
         if lock.exists() and lock.read_text().strip() == str(os.getpid()):
             lock.unlink()
 
