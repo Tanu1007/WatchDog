@@ -119,3 +119,13 @@ A running, step-by-step record of everything done in the Claude Code sessions on
   - **Deployed** `runs\anomaly_n800\ensemble`: 23/52 and 1 Normal false alert. Stealing 6/7, Shoplifting 7/25, Burglary 9/15, Robbery 1/5.
 - **Open decision for the user:** how often to re-alert. Every 10 s → 23 thefts, 79 stray alerts in theft videos; every 30 s → 21, 44; off → 15, ≈30.
 - Undo: point `--anomaly` back at `runs\anomaly\ensemble` (240-Normal, step 11). Nothing in `runs\anomaly` was changed.
+
+### 13. Re-alert every 30 s (user decision)
+- `tune_scene_alarm.py` now takes `--fix NAME=VALUE` (pins a timing setting; the rest are still searched) and `--ensemble-dir`.
+- Re-tuned with `--fix realert_s=30`:
+  - **Honest (nested CV):** 19.2 ± 1.5 of 52 thefts, 3.1 Normal false alerts in 6 h (0.52/h), 44.5 stray alerts in theft videos.
+  - **Deployed** `runs\anomaly_n800\ensemble_realert30` (threshold 0.818, persistence 2 s, reset 2 s, smoothing 3 s, re-alert 30 s): 21/52, 3 Normal false alerts (0.499/h, at the target), 45 stray, median lead 13.7 s. Stealing 5/7, Shoplifting 5/25, Robbery 2/5, Burglary 9/15.
+  - Live check: `watchdog video` on Robbery048 alerted at 23.0 s, the same as offline.
+- **This is now the recommended model:** `--anomaly C:\watchdog-data\runs\anomaly_n800\ensemble_realert30`.
+- Undo: use `runs\anomaly_n800\ensemble` (re-alert 10 s, 23/52, 79 stray); it is left as it was.
+- Note: the Normal false-alert rate is at the 0.5/h target with no margin, so re-check it on any new camera.

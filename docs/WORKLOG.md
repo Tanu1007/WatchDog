@@ -432,6 +432,17 @@ Reading:
    This trade-off is a product decision (how many repeat alerts an operator sees during one incident).
 3. Per-second AUROC fell slightly (0.925 → 0.914) while alarm-level detection rose. The extra Normal data mainly improved calibration of the score's high tail, which is what the alarm uses.
 
+**Decision (user, 1 Dec): re-alert every 30 s.** The tuning was re-run with `--fix realert_s=30`; the other timing settings were still searched, and the threshold is still calibrated on training video only.
+
+| 800 Normal ensemble, re-alert 30 s | Thefts detected (of 52) | Normal false alerts (6.0 h) | Stray alerts in theft videos |
+| --- | --- | --- | --- |
+| Nested CV (honest) | **19.2 ± 1.5** | 3.1 (0.52/h) | 44.5 |
+| Deployed (`runs/anomaly_n800/ensemble_realert30`; optimistic) | **21** (Stealing 5/7, Shoplifting 5/25, Robbery 2/5, Burglary 9/15) | 3 (0.499/h) | 45 (incl. 1 owner-alarm) |
+
+Deployed policy: threshold 0.818, persistence 2 s, reset 2 s, smoothing 3 s, re-alert 30 s. Median lead 13.7 s.
+
+Compared with re-alerting every 10 s, this halves the repeat alerts (79 → 45) for 2 fewer detected thefts. The Normal false-alert rate is right at the 0.5/h target, with no margin, so it should be re-checked on new cameras.
+
 ## Decisions and why
 
 | Decision | Why |
@@ -441,6 +452,7 @@ Reading:
 | UCF-Crime for anomaly pretraining and alert evaluation | It has 1,900 real CCTV videos in 13 anomaly categories, including Stealing and Shoplifting, with temporal labels on the test set. |
 | Full UCF-Crime zip rather than a 16 GB subset | Once the 1.86 TB drive was connected, space was no longer a constraint, and the normal training videos are needed for weakly supervised training. |
 | `--stride 2` for VIRAT tracks | VIRAT is about 30 FPS; the deck's windows are 60 frames at 15 FPS. |
+| Scene alarm re-alerts every 30 s | User choice (1 Dec): about half the repeat alerts of 10 s for 2 fewer detected thefts (21 vs 23 of 52). |
 | Item detector: fine-tuned yolo11m, not YOLO-World | YOLO-World was chosen first but was not feasible on VIRAT (6.5% item recall, 7% precision, a false alert). Fine-tuning yolo11m on VIRAT boxes gave 35% recall and 67% precision with no false alerts. |
 | DIVA items = `Prop` and `Push_Pulled_Object` | Those are the object types involved in PickUp, SetDown and Object_Transfer. `Other` is a catch-all and can be added with `--item-types`. |
 

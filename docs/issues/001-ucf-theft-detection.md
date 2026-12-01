@@ -104,3 +104,5 @@ The honest (nested cross-validation) estimate is now **21.9 ± 1.3 of 52** theft
 The deployed ensemble gets 23/52 with 1 Normal false alert. By category: Stealing 6/7, Shoplifting 7/25, Burglary 9/15, Robbery 1/5.
 
 Trade-off: re-alerting every 10 s adds many repeat alerts inside theft videos (79 in 1.67 h). Re-alerting every 30 s gives 21/52 with 44. See WORKLOG Parts 4–5.
+
+**Deployed setting (user choice): re-alert every 30 s.** Honest estimate 19.2 ± 1.5 of 52. The deployed ensemble gets 21/52, with 3 Normal false alerts in 6 h (0.499/h, at the target) and 45 repeat alerts inside theft videos. By category: Stealing 5/7, Shoplifting 5/25, Robbery 2/5, Burglary 9/15.

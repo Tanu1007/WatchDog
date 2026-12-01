@@ -250,9 +250,13 @@ foreach ($k in 0..4) { foreach ($j in 0..4) { if ($k -ne $j) { python scripts\tr
     --features "$DATA\features\ucf_clip_b16" --output "$DATA\runs\anomaly\inner\k${k}_x$j" --fold $k --exclude-fold $j --seed (10*$k+$j) } } }
 python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
     --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\anomaly"
+# Chosen deployment: re-alert every 30 s (other timing searched); writes a separate ensemble folder
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\anomaly_n800" `
+    --fix realert_s=30 --output "$DATA\runs\anomaly_n800\tuning_realert30" --ensemble-dir "$DATA\runs\anomaly_n800\ensemble_realert30"
 
 # Live / recorded video with both alarms (an ensemble folder works anywhere a run folder does)
-watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly\ensemble"
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly_n800\ensemble_realert30"
 ```
 
 ## 11. Git

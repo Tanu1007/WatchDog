@@ -133,7 +133,17 @@ def main():
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output", type=Path, help="default: <runs-root>/tuning")
+    parser.add_argument("--ensemble-dir", type=Path, help="default: <runs-root>/ensemble")
+    parser.add_argument(
+        "--fix", nargs="+", default=[], metavar="NAME=VALUE",
+        help="pin grid settings, e.g. realert_s=30 (an operator choice); the rest are searched",
+    )
     args = parser.parse_args()
+    for item in args.fix:
+        name, value = item.split("=", 1)
+        if name not in GRID:
+            parser.error(f"--fix: unknown setting {name}; choose from {', '.join(GRID)}")
+        GRID[name] = [float(value)]
     output = args.output or args.runs_root / "tuning"
     output.mkdir(parents=True, exist_ok=True)
     folds = [args.runs_root / f"fold{k}" for k in range(args.folds)]
@@ -217,7 +227,7 @@ def main():
     by_cat = {}
     for clip, info in test.items():
         by_cat.setdefault(info["category"], []).append(clip)
-    baseline_index = candidates.index(BASELINE)
+    baseline_index = candidates.index(BASELINE) if BASELINE in candidates else 0
     cv = {mode: [] for mode in variants}
     chosen_counts = {mode: {} for mode in variants}
     for repeat in range(args.repeats):
@@ -246,6 +256,7 @@ def main():
     report = {
         "target_fa_per_hour": args.target_fa_per_hour,
         "grid": GRID,
+        "fixed": args.fix,
         "calibration_normal_hours": round(sum(len(s) for s in normals["single"]) / 3600, 3),
         "baseline": {},
         "nested_cv": {},
@@ -286,8 +297,8 @@ def main():
                 **score(mode, i, all_clips),
             })
 
-    ensemble_dir = args.runs_root / "ensemble"
-    ensemble_dir.mkdir(exist_ok=True)
+    ensemble_dir = args.ensemble_dir or args.runs_root / "ensemble"
+    ensemble_dir.mkdir(parents=True, exist_ok=True)
     (ensemble_dir / "ensemble.json").write_text(json.dumps({
         "members": [str(f.resolve()) for f in folds],
         "policy": report["deployment"]["ensemble"]["policy"],
