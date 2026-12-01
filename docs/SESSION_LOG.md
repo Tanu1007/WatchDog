@@ -14,6 +14,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | Scene alarm v1 | `76d3ad8` | Code for the owner-free scene alarm |
 | Scene alarm v1 + docs | `5058f88` | Results 7–13/52, 0 Normal false alerts |
 | Timing + ensemble | `ee4addc` | Ensemble 11.2/52 (CV), 14/52 deployed, 0 Normal false alerts |
+| 800 Normal videos | `71c9b03` | Ensemble 21.9/52 (CV), 23/52 deployed, 0.17–0.37 Normal FA/h (models in `runs\anomaly_n800`) |
 
 ---
 
