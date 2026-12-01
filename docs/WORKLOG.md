@@ -345,7 +345,7 @@ Reading:
 
 | # | Start | End | Duration | What was done | Result |
 | --- | --- | --- | --- | --- | --- |
-| 46 | 19:10 | 19:21 | ≈11 min | New laptop setup: Python 3.12.10 (winget, user scope), venv `C:\watchdog-dataenv`, torch cu128, project extras, open_clip. Cloned the repo; branch `feature/ucf-theft-anomaly`. | 49/49 existing tests pass. |
+| 46 | 19:10 | 19:21 | ≈11 min | New laptop setup: Python 3.12.10 (winget, user scope), venv `C:\watchdog-data\venv`, torch cu128, project extras, open_clip. Cloned the repo; branch `feature/ucf-theft-anomaly`. | 49/49 existing tests pass. |
 | 47 | 19:21 | 19:41 | 20 min | `scripts/download_ucf_subset.py`: pulled 801 selected files straight out of the remote 103 GB zip using HTTP range requests (6 threads, CRC-checked). The files are all Stealing, Shoplifting, Robbery and Burglary videos, all 150 test Normal videos, and 240 seeded-random training Normal videos. `build_manifest.py` now works without the zip. | 31.8 GB, `DOWNLOAD_OK`; manifest `verify: 0 problems`. |
 | 48 | 19:25 | 19:40 | ≈15 min | `src/watchdog_cctv/anomaly.py`: CLIP features, causal scorer, MIL loss, `SceneAlarm`, `StreamingScene`. Also `extract_ucf_features.py`, `train_anomaly.py`, `evaluate_ucf.py --anomaly/--alarms`, `watchdog video --anomaly`, and 13 tests, including live == offline scores on the same video. | 62/62 tests pass. |
 | 49 | 19:45 | 20:11 | 25 min | Per-second CLIP ViT-B/16 features for 790 videos (40.3 h), in parallel with YOLO11m@640 + BoT-SORT tracking of the 194 test videos (finished ≈22:10). | 95× real time. |
