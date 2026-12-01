@@ -130,3 +130,17 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 - **This is now the recommended model:** `--anomaly C:\watchdog-data\runs\anomaly_n800\ensemble_realert30`.
 - Undo: use `runs\anomaly_n800\ensemble` (re-alert 10 s, 23/52, 79 stray); it is left as it was.
 - Note: the Normal false-alert rate is at the 0.5/h target with no margin, so re-check it on any new camera.
+
+### 14. Comparison: 240-Normal ("anomaly") vs 800-Normal ("anomaly_n800") ensembles
+- So all four are compared on equal terms, the 240-Normal ensemble was also tuned with `--fix realert_s=30`, written to `runs\anomaly\ensemble_realert30` and `docs/logs/anomaly_realert30_tuning_nested_cv.json`. All four were evaluated end to end with both alarms: `C:\watchdog-data\eval\cmp_*.json`.
+
+| Version | Thefts (CV, honest) | Thefts (deployed) | Theft videos with a hit (of 44) | Normal FA (6 h) | Stray alerts in theft videos | Median lead |
+| --- | --- | --- | --- | --- | --- | --- |
+| anomaly (240), 10 s | 11.2 | 14 | 12 | 0 | 20 | 12.8 s |
+| anomaly (240), 30 s | 11.8 | 13 | 11 | 0 | 14 | 14.0 s |
+| anomaly_n800, 10 s | 21.9 | 23 | 20 | 1 | 79 | 9.0 s |
+| **anomaly_n800, 30 s (current)** | **19.2** | **21** | **19** | **3 (0.499/h)** | **45** | **13.7 s** |
+
+- At 30 s, the 800-Normal model finds 12 of the same thefts as the 240 model plus 9 more. The 240 model finds 1 theft the 800 model misses (Stealing019, first window).
+- Trade-off: the 800-Normal model catches about 1.6× as many thefts, but its Normal false-alert rate is at the 0.5/h limit (240-Normal: 0) and it has about 3× the stray alerts in theft videos.
+- Cost: both use the same features and models at run time. The 800 version needed 58 GB more raw video for training only, and the training data can be deleted after training.
