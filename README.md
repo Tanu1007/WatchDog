@@ -52,8 +52,10 @@ The bag-owner rules only fire when the system saw who owned an item. A second al
 
 ```bash
 python -m pip install -e '.[vision,anomaly]'
-watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/anomaly/fold0
+watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/anomaly_n800/ensemble_realert30
 ```
+
+The recommended model is the 5-fold ensemble trained with all 800 UCF-Crime training Normal videos, re-alerting every 30 s. On the UCF-Crime test split it catches 21 of 52 theft windows (honest cross-validated estimate 19.2) with 0.5 false alerts per hour on Normal video.
 
 Training, calibration and results are in [docs/SETUP.md](docs/SETUP.md) (section 10b) and [docs/WORKLOG.md](docs/WORKLOG.md).
 

@@ -144,3 +144,10 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 - At 30 s, the 800-Normal model finds 12 of the same thefts as the 240 model plus 9 more. The 240 model finds 1 theft the 800 model misses (Stealing019, first window).
 - Trade-off: the 800-Normal model catches about 1.6× as many thefts, but its Normal false-alert rate is at the 0.5/h limit (240-Normal: 0) and it has about 3× the stray alerts in theft videos.
 - Cost: both use the same features and models at run time. The 800 version needed 58 GB more raw video for training only, and the training data can be deleted after training.
+
+### 15. Decision: keep anomaly_n800 at 30 s as the default (user)
+- The default model stays `C:\watchdog-data\runs\anomaly_n800\ensemble_realert30`. The README example now points to it.
+- Alternatives stay on disk for rollback or special cases:
+  - `runs\anomaly\ensemble_realert30`: zero Normal false alerts, 13/52.
+  - `runs\anomaly_n800\ensemble`: re-alert 10 s, 23/52, 79 stray alerts.
+- Offered but not started: a stricter threshold on the n800 model to regain margin under the 0.5/h false-alert target.
