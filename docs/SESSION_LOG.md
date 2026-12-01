@@ -181,3 +181,5 @@ A running, step-by-step record of everything done in the Claude Code sessions on
    Finished stages are skipped automatically.
 4. If `state` starts with `failed`, read the stage log in `runs\exp\logs\` and fix the cause before restarting.
 5. When `state` is `done`, write up `runs\exp\summary.json` here and in WORKLOG, then ask the user whether to make the recommended ensemble the default. The README still points at `runs\anomaly_n800\ensemble_realert30` until they agree.
+- **Auto-resume:** an hourly scheduled task, "WatchDog: resume scene-alarm improvement plan" (id `watchdog-improvement-plan-resume`, at :21 past each hour; saved in Auto mode), follows the resume instructions above. It restarts the job if it stopped, and once everything finishes it writes up the results (step 17), commits locally without pushing, and leaves the default model unchanged. It runs while the Claude app is open; if the app was closed, it runs when the app next opens.
+- Started 16:50. Person-crop extraction runs at about 100× real time (1,350 videos), alongside the 61 s and 125 s memory training. Motion extraction follows. Estimated total: 4–6 h.
