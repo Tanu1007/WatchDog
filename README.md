@@ -46,6 +46,17 @@ This initial runner supports recorded, constant-frame-rate footage. Timestamps u
 
 The adapter follows Ultralytics' documented persistent-tracking interface. [Tracking documentation](https://docs.ultralytics.com/modes/track/) · [YOLO11 documentation](https://docs.ultralytics.com/models/yolo11/)
 
+## Owner-free theft alarm (UCF-Crime)
+
+The bag-owner rules only fire when the system saw who owned an item. A second alarm covers thefts with no visible owner (shoplifting, burglary, robbery). It is a causal scene-anomaly scorer on CLIP frame features, trained on real UCF-Crime CCTV footage with video-level labels. It alerts when the score stays high while a person is present. Both alarms write to the same `events.json` and evidence clips.
+
+```bash
+python -m pip install -e '.[vision,anomaly]'
+watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/anomaly/fold0
+```
+
+Training, calibration and results are in [docs/SETUP.md](docs/SETUP.md) (section 10b) and [docs/WORKLOG.md](docs/WORKLOG.md).
+
 ## Output files
 
 | Output | Contents |

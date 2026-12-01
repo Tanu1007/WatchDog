@@ -22,7 +22,7 @@ Owner of this session: Tanvi Patel. Data lives on an external drive at `D:\watch
 | Part 2: rule tuning on ground-truth tracks | ✅ Validation coverage 38% → 62–77% at 100% accuracy, 0 false alarms |
 | Part 2: YOLO11m@1280 + BoT-SORT on all 79 VIRAT videos | ✅ Done in 1 h 43 min (≈21 processed FPS) |
 | Part 2: end-to-end evaluation on VIRAT | ✅ Person IDF1 0.42 (val) / 0.43 (train); binding coverage 23% (val) with moderate rules, 100% accuracy, 0 false alarms |
-| Part 2: UCF-Crime alert evaluation | ⏳ Pending ([issue #1](https://github.com/Tanu1007/WatchDog/issues/1)): rules detect 0/52 theft windows (0 false alerts in 6 h Normal); hybrid ST-LSTM 0–1/52 with 2–6 false alerts |
+| Part 2: UCF-Crime alert evaluation | ✅ Fix for [issue #1](https://github.com/Tanu1007/WatchDog/issues/1) (branch `feature/ucf-theft-anomaly`). An owner-free scene alarm trained on UCF-Crime detects **7–13/52** theft windows (rules: 0/52) with **0 false alerts in 6 h Normal**; per-second AUROC 0.92. Shoplifting stays hard (0–3/25). |
 | ST-LSTM | ✅ 14-feature model; hybrid binding in the alert FSM: VIRAT 12/13 (gt) and 7/13 (detector) owners, 0 false alerts |
 | Part 2: item detection on VIRAT | ✅ YOLO-World tried and dropped (not feasible: 6.5% recall, 7% precision). Using yolo11m fine-tuned on VIRAT person + item boxes: item recall 35% (was 2.9%), precision 67%, binding 6/13 with moderate rules, 0 false alarms |
 
@@ -341,6 +341,40 @@ Reading:
 2. **Hybrid binding adds false alarms on UCF** (2–6 in 6 h vs 0 for the rules), unlike on VIRAT where it added none. The ST-LSTM was trained only on VIRAT's high-resolution ground-truth tracks; on UCF's noisy low-resolution tracks it binds more people to items, giving the guard stage more chances to fire. It also varies by seed here.
 3. **What this means:** on VIRAT, ST-LSTM binding clearly improves owner binding; on UCF, neither method is a theft detector yet. Next options: a theft cue that does not require a visible owner (e.g. item displacement by a person, using the interaction head), a stricter binding threshold for hybrid mode on unfamiliar cameras, UCF anomaly pretraining as the deck plans, and labelled campus clips.
 
+### Part 3: owner-free theft alarm on UCF-Crime (30 Nov 2026, second machine: RTX 5060 Laptop, data at `C:\watchdog-data`)
+
+| # | Start | End | Duration | What was done | Result |
+| --- | --- | --- | --- | --- | --- |
+| 46 | 19:10 | 19:21 | ≈11 min | New laptop setup: Python 3.12.10 (winget, user scope), venv `C:\watchdog-dataenv`, torch cu128, project extras, open_clip. Cloned the repo; branch `feature/ucf-theft-anomaly`. | 49/49 existing tests pass. |
+| 47 | 19:21 | 19:41 | 20 min | `scripts/download_ucf_subset.py`: pulled 801 selected files straight out of the remote 103 GB zip using HTTP range requests (6 threads, CRC-checked). The files are all Stealing, Shoplifting, Robbery and Burglary videos, all 150 test Normal videos, and 240 seeded-random training Normal videos. `build_manifest.py` now works without the zip. | 31.8 GB, `DOWNLOAD_OK`; manifest `verify: 0 problems`. |
+| 48 | 19:25 | 19:40 | ≈15 min | `src/watchdog_cctv/anomaly.py`: CLIP features, causal scorer, MIL loss, `SceneAlarm`, `StreamingScene`. Also `extract_ucf_features.py`, `train_anomaly.py`, `evaluate_ucf.py --anomaly/--alarms`, `watchdog video --anomaly`, and 13 tests, including live == offline scores on the same video. | 62/62 tests pass. |
+| 49 | 19:45 | 20:11 | 25 min | Per-second CLIP ViT-B/16 features for 790 videos (40.3 h), in parallel with YOLO11m@640 + BoT-SORT tracking of the 194 test videos (finished ≈22:10). | 95× real time. |
+| 50 | 20:12 | 20:50 | ≈40 min | Training iterations, chosen only on held-out *training* videos. (1) First run overfit within 3 epochs and was overconfident; at ≤ 0.5 FA/h on 3.2 h of held-out Normal, only 16/71 held-out theft videos alerted. (2) Lower learning rate, more dropout and weight decay, feature noise, a logit-spaced threshold grid, and selection by recall at the target. (3) Per-fold thresholds varied too much (0.09–0.995, a small Normal sample), so switched to stratified 5-fold CV with a fixed 20-epoch recipe and one threshold calibrated on the pooled out-of-fold Normal video (`calibrate_anomaly.py`; 240 videos, 18.7 h). | Threshold 0.921: 0.43 FA/h pooled, 123/356 held-out theft videos alerted. |
+| 51 | 22:10 | 22:20 | ≈10 min | Final test evaluation, 5 folds × {scene, both} plus the rules baseline. Live check: `watchdog video --anomaly` on Robbery048 alerted at 20.0 s, the same as offline, with a ready evidence clip. | See the results below. |
+
+### UCF-Crime results with the scene alarm (test split, same videos and ±2 s rule as above)
+
+| Alarms | Theft windows detected (of 52) | False alerts in Normal (6.0 h) | Alerts outside windows in theft videos | Per-second AUROC |
+| --- | --- | --- | --- | --- |
+| Owner alarm only (rules, moderate) | 0 | 0 | 1 | n/a |
+| Scene alarm only (5 folds) | 10.0 ± 2.8 (7–13) | 0 on every fold | 14 (8–19) | 0.922 |
+| **Owner + scene (5 folds)** | **10.0 ± 2.8 (7–13)** | **0 on every fold** | 15 (9–20) | 0.922 |
+
+| Category (both alarms) | Fold 0 | Fold 1 | Fold 2 | Fold 3 | Fold 4 |
+| --- | --- | --- | --- | --- | --- |
+| Stealing (7) | 4 | 2 | 2 | 3 | 4 |
+| Shoplifting (25) | 1 | 0 | 2 | 3 | 2 |
+| Robbery (5) | 2 | 0 | 0 | 1 | 2 |
+| Burglary (15) | 5 | 5 | 3 | 4 | 5 |
+
+Reading:
+
+1. **The scene alarm detects real UCF-Crime thefts that have no visible owner** (0 → 10 of 52 windows on average) and still has no false alerts on 6 h of Normal video. The owner alarm adds nothing on UCF, as before, but stays in place for the campus case it was built for.
+2. **The operating point is conservative.** The threshold was calibrated on training Normal video only, and test Normal ended with 0 alerts where the target would allow about 3. For information only, not used for any choice: the window count barely changes at threshold 0.5–0.8 (≈10/52), while alerts outside windows rise. The ranking is good (AUROC 0.92); the remaining misses are seconds the model never scores highly.
+3. **Many "false" alerts in theft videos are early.** In fold 0, 14 of 18 alerts outside the windows fire *before* the labelled window (4–330 s), and 7 of the 41 missed windows had an alert in the 60 s before. Some are plausibly real cues such as casing; the ±2 s rule counts them as false.
+4. **Shoplifting is the weak category** (0–3/25): concealment is subtle at 320×240.
+5. Not done here: the stricter hybrid-binding threshold (`--binding-threshold`) needs the VIRAT ST-LSTM runs, which are on the other machine.
+
 ## Decisions and why
 
 | Decision | Why |
@@ -367,5 +401,7 @@ Reading:
 - [x] ST-LSTM on 60-frame pairwise windows: baseline, history features, per-pair binding (done).
 - [x] ST-LSTM binding in the alert FSM (`--binding hybrid`); VIRAT: 0 false alerts.
 - [x] Score UCF-Crime alerts for rules vs hybrid (done: neither detects UCF thefts; hybrid adds 2–6 false alerts in 6 h).
-- [ ] **PENDING: UCF-Crime theft detection** ([GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1), copy in [docs/issues/001-ucf-theft-detection.md](issues/001-ucf-theft-detection.md)): the owner-based alert rule misses thefts with no visible owner (0/52), and hybrid binding adds 2–6 false alarms in 6 h. Fix options: theft cue without an owner, stricter hybrid threshold on unfamiliar cameras, UCF anomaly pretraining, campus clips.
+- [x] UCF-Crime theft detection: owner-free scene alarm (Part 3); 7–13/52 windows, 0 Normal false alerts. Shoplifting is still weak.
+- [ ] Measure `--binding-threshold` for hybrid ST-LSTM binding on UCF (needs the VIRAT ST-LSTM runs).
+- [ ] ~~PENDING: UCF-Crime theft detection~~ ([GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1), copy in [docs/issues/001-ucf-theft-detection.md](issues/001-ucf-theft-detection.md)): the owner-based alert rule misses thefts with no visible owner (0/52), and hybrid binding adds 2–6 false alarms in 6 h. Fix options: theft cue without an owner, stricter hybrid threshold on unfamiliar cameras, UCF anomaly pretraining, campus clips.
 - [ ] Streaming binder for live `watchdog video`; pose ablation.

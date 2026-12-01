@@ -1,0 +1,1258 @@
+{
+ "args": {
+  "data": "C:\\watchdog-data",
+  "features": "C:\\watchdog-data\\features\\ucf_clip_b16",
+  "output": "C:\\watchdog-data\\runs\\anomaly\\fold1",
+  "categories": [
+   "Stealing",
+   "Shoplifting",
+   "Robbery",
+   "Burglary",
+   "Normal"
+  ],
+  "folds": 5,
+  "fold": 1,
+  "seed": 1,
+  "epochs": 20,
+  "patience": 15,
+  "select": "last",
+  "batch": 16,
+  "lr": 0.0001,
+  "weight_decay": 0.05,
+  "hidden": 64,
+  "dropout": 0.5,
+  "noise": 0.01,
+  "max_seconds": 600,
+  "target_fa_per_hour": 0.5,
+  "persistence": 2.0,
+  "clear": 5.0,
+  "smoothing": 3.0,
+  "device": "cuda"
+ },
+ "train_videos": {
+  "theft": 284,
+  "normal": 192
+ },
+ "held_out_videos": [
+  "Burglary080_x264",
+  "Burglary034_x264",
+  "Burglary065_x264",
+  "Burglary063_x264",
+  "Burglary053_x264",
+  "Burglary069_x264",
+  "Burglary089_x264",
+  "Burglary068_x264",
+  "Burglary056_x264",
+  "Burglary001_x264",
+  "Burglary038_x264",
+  "Burglary078_x264",
+  "Burglary045_x264",
+  "Burglary049_x264",
+  "Burglary086_x264",
+  "Burglary087_x264",
+  "Burglary073_x264",
+  "Burglary059_x264",
+  "Normal_Videos416_x264",
+  "Normal_Videos512_x264",
+  "Normal_Videos075_x264",
+  "Normal_Videos572_x264",
+  "Normal_Videos338_x264",
+  "Normal_Videos072_x264",
+  "Normal_Videos017_x264",
+  "Normal_Videos556_x264",
+  "Normal_Videos583_x264",
+  "Normal_Videos734_x264",
+  "Normal_Videos383_x264",
+  "Normal_Videos848_x264",
+  "Normal_Videos730_x264",
+  "Normal_Videos409_x264",
+  "Normal_Videos860_x264",
+  "Normal_Videos300_x264",
+  "Normal_Videos519_x264",
+  "Normal_Videos776_x264",
+  "Normal_Videos090_x264",
+  "Normal_Videos700_x264",
+  "Normal_Videos334_x264",
+  "Normal_Videos516_x264",
+  "Normal_Videos638_x264",
+  "Normal_Videos469_x264",
+  "Normal_Videos581_x264",
+  "Normal_Videos820_x264",
+  "Normal_Videos691_x264",
+  "Normal_Videos538_x264",
+  "Normal_Videos727_x264",
+  "Normal_Videos400_x264",
+  "Normal_Videos442_x264",
+  "Normal_Videos726_x264",
+  "Normal_Videos810_x264",
+  "Normal_Videos609_x264",
+  "Normal_Videos490_x264",
+  "Normal_Videos139_x264",
+  "Normal_Videos162_x264",
+  "Normal_Videos269_x264",
+  "Normal_Videos321_x264",
+  "Normal_Videos942_x264",
+  "Normal_Videos582_x264",
+  "Normal_Videos537_x264",
+  "Normal_Videos214_x264",
+  "Normal_Videos637_x264",
+  "Normal_Videos773_x264",
+  "Normal_Videos141_x264",
+  "Normal_Videos102_x264",
+  "Normal_Videos565_x264",
+  "Robbery128_x264",
+  "Robbery083_x264",
+  "Robbery087_x264",
+  "Robbery052_x264",
+  "Robbery118_x264",
+  "Robbery117_x264",
+  "Robbery067_x264",
+  "Robbery130_x264",
+  "Robbery132_x264",
+  "Robbery028_x264",
+  "Robbery008_x264",
+  "Robbery022_x264",
+  "Robbery065_x264",
+  "Robbery054_x264",
+  "Robbery136_x264",
+  "Robbery111_x264",
+  "Robbery101_x264",
+  "Robbery123_x264",
+  "Robbery109_x264",
+  "Robbery018_x264",
+  "Robbery131_x264",
+  "Robbery084_x264",
+  "Robbery086_x264",
+  "Robbery146_x264",
+  "Robbery149_x264",
+  "Robbery027_x264",
+  "Robbery040_x264",
+  "Robbery068_x264",
+  "Robbery021_x264",
+  "Shoplifting026_x264",
+  "Shoplifting040_x264",
+  "Shoplifting048_x264",
+  "Shoplifting036_x264",
+  "Shoplifting051_x264",
+  "Shoplifting030_x264",
+  "Stealing014_x264",
+  "Stealing021_x264",
+  "Stealing077_x264",
+  "Stealing078_x264",
+  "Stealing110_x264",
+  "Stealing053_x264",
+  "Stealing002_x264",
+  "Stealing030_x264",
+  "Stealing102_x264",
+  "Stealing047_x264",
+  "Stealing098_x264",
+  "Stealing066_x264",
+  "Stealing069_x264",
+  "Stealing020_x264",
+  "Stealing013_x264",
+  "Stealing061_x264",
+  "Stealing084_x264",
+  "Stealing003_x264",
+  "Stealing105_x264"
+ ],
+ "held_out_normal_hours": 3.654,
+ "best_epoch": 20,
+ "held_out": {
+  "video_auc": 0.9467592592592593,
+  "loss": 0.48530438352632926,
+  "threshold": 0.817574,
+  "normal_false_alerts": 1,
+  "false_alerts_per_hour": 0.274,
+  "theft_videos_alerted": 43,
+  "theft_videos": 72
+ },
+ "policy": {
+  "threshold": 0.817574,
+  "persistence_s": 2.0,
+  "clear_s": 5.0,
+  "smoothing_s": 3.0,
+  "require_person": true
+ },
+ "calibration_curve": [
+  {
+   "threshold": 0.047426,
+   "normal_false_alerts": 26,
+   "false_alerts_per_hour": 7.116,
+   "theft_videos_alerted": 67,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.052154,
+   "normal_false_alerts": 27,
+   "false_alerts_per_hour": 7.389,
+   "theft_videos_alerted": 67,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.057324,
+   "normal_false_alerts": 24,
+   "false_alerts_per_hour": 6.568,
+   "theft_videos_alerted": 67,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.062973,
+   "normal_false_alerts": 19,
+   "false_alerts_per_hour": 5.2,
+   "theft_videos_alerted": 66,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.069138,
+   "normal_false_alerts": 18,
+   "false_alerts_per_hour": 4.926,
+   "theft_videos_alerted": 66,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.075858,
+   "normal_false_alerts": 17,
+   "false_alerts_per_hour": 4.653,
+   "theft_videos_alerted": 65,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.083173,
+   "normal_false_alerts": 17,
+   "false_alerts_per_hour": 4.653,
+   "theft_videos_alerted": 65,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.091123,
+   "normal_false_alerts": 17,
+   "false_alerts_per_hour": 4.653,
+   "theft_videos_alerted": 65,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.09975,
+   "normal_false_alerts": 17,
+   "false_alerts_per_hour": 4.653,
+   "theft_videos_alerted": 64,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.109097,
+   "normal_false_alerts": 12,
+   "false_alerts_per_hour": 3.284,
+   "theft_videos_alerted": 64,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.119203,
+   "normal_false_alerts": 11,
+   "false_alerts_per_hour": 3.01,
+   "theft_videos_alerted": 64,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.130108,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 63,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.141851,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 62,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.154465,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 61,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.167982,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 61,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.182426,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 59,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.197816,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 58,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.214165,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 58,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.231475,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 58,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.24974,
+   "normal_false_alerts": 8,
+   "false_alerts_per_hour": 2.189,
+   "theft_videos_alerted": 58,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.268941,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 58,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.28905,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 55,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.310026,
+   "normal_false_alerts": 6,
+   "false_alerts_per_hour": 1.642,
+   "theft_videos_alerted": 55,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.331812,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 55,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.354344,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 54,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.377541,
+   "normal_false_alerts": 8,
+   "false_alerts_per_hour": 2.189,
+   "theft_videos_alerted": 54,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.401312,
+   "normal_false_alerts": 12,
+   "false_alerts_per_hour": 3.284,
+   "theft_videos_alerted": 54,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.425557,
+   "normal_false_alerts": 11,
+   "false_alerts_per_hour": 3.01,
+   "theft_videos_alerted": 54,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.450166,
+   "normal_false_alerts": 12,
+   "false_alerts_per_hour": 3.284,
+   "theft_videos_alerted": 53,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.475021,
+   "normal_false_alerts": 11,
+   "false_alerts_per_hour": 3.01,
+   "theft_videos_alerted": 53,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.5,
+   "normal_false_alerts": 9,
+   "false_alerts_per_hour": 2.463,
+   "theft_videos_alerted": 53,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.524979,
+   "normal_false_alerts": 8,
+   "false_alerts_per_hour": 2.189,
+   "theft_videos_alerted": 52,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.549834,
+   "normal_false_alerts": 7,
+   "false_alerts_per_hour": 1.916,
+   "theft_videos_alerted": 52,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.574443,
+   "normal_false_alerts": 6,
+   "false_alerts_per_hour": 1.642,
+   "theft_videos_alerted": 52,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.598688,
+   "normal_false_alerts": 5,
+   "false_alerts_per_hour": 1.368,
+   "theft_videos_alerted": 51,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.622459,
+   "normal_false_alerts": 4,
+   "false_alerts_per_hour": 1.095,
+   "theft_videos_alerted": 49,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.645656,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 49,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.668188,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 47,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.689974,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 46,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.71095,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 46,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.731059,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 45,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.75026,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 45,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.768525,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 45,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.785835,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 45,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.802184,
+   "normal_false_alerts": 2,
+   "false_alerts_per_hour": 0.547,
+   "theft_videos_alerted": 44,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.817574,
+   "normal_false_alerts": 1,
+   "false_alerts_per_hour": 0.274,
+   "theft_videos_alerted": 43,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.832018,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 43,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.845535,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 42,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.858149,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 42,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.869892,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 41,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.880797,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 40,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.890903,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 36,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.90025,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 34,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.908877,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 34,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.916827,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 34,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.924142,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 33,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.930862,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 33,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.937027,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 32,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.942676,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 28,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.947846,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 24,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.952574,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 24,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.956893,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 21,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.960834,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 21,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.964429,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 20,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.967705,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 17,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.970688,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 17,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.973403,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 14,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.975873,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 13,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.978119,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 12,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.98016,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 10,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.982014,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 7,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.983698,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 7,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.985226,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 6,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.986613,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 5,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.987872,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 5,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.989013,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 5,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.990048,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 5,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.990987,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 5,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.991837,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 4,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.992608,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 4,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.993307,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 2,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.99394,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 2,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.994514,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 2,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.995033,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 1,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.995504,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 1,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.99593,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.996316,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.996665,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.996982,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.997268,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.997527,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.997762,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.997975,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998167,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998341,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998499,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998641,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998771,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998887,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.998993,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999089,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999176,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999254,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999325,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999389,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999447,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.9995,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999547,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.99959,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999629,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999665,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999697,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999725,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999752,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999775,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999797,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999816,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999833,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999849,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999864,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999877,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999888,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999899,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999909,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999917,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999925,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999932,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999939,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999945,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.99995,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  },
+  {
+   "threshold": 0.999955,
+   "normal_false_alerts": 0,
+   "false_alerts_per_hour": 0.0,
+   "theft_videos_alerted": 0,
+   "theft_videos": 72
+  }
+ ],
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.9105,
+   "val_loss": 1.0257,
+   "val_video_auc": 0.5874,
+   "val_threshold": 0.354344,
+   "val_theft_recall_at_target": 0.0278
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.6879,
+   "val_loss": 0.8364,
+   "val_video_auc": 0.8848,
+   "val_threshold": 0.354344,
+   "val_theft_recall_at_target": 0.3611
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.5377,
+   "val_loss": 0.6738,
+   "val_video_auc": 0.9236,
+   "val_threshold": 0.475021,
+   "val_theft_recall_at_target": 0.3889
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.4379,
+   "val_loss": 0.5755,
+   "val_video_auc": 0.9233,
+   "val_threshold": 0.645656,
+   "val_theft_recall_at_target": 0.375
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.4073,
+   "val_loss": 0.5758,
+   "val_video_auc": 0.9274,
+   "val_threshold": 0.689974,
+   "val_theft_recall_at_target": 0.3889
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.3736,
+   "val_loss": 0.5156,
+   "val_video_auc": 0.9366,
+   "val_threshold": 0.768525,
+   "val_theft_recall_at_target": 0.4028
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.372,
+   "val_loss": 0.5605,
+   "val_video_auc": 0.9352,
+   "val_threshold": 0.75026,
+   "val_theft_recall_at_target": 0.4444
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.3347,
+   "val_loss": 0.5497,
+   "val_video_auc": 0.9346,
+   "val_threshold": 0.731059,
+   "val_theft_recall_at_target": 0.5
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.3334,
+   "val_loss": 0.5438,
+   "val_video_auc": 0.9366,
+   "val_threshold": 0.71095,
+   "val_theft_recall_at_target": 0.5278
+  },
+  {
+   "epoch": 10,
+   "train_loss": 0.2976,
+   "val_loss": 0.5419,
+   "val_video_auc": 0.9398,
+   "val_threshold": 0.731059,
+   "val_theft_recall_at_target": 0.5556
+  },
+  {
+   "epoch": 11,
+   "train_loss": 0.2868,
+   "val_loss": 0.5219,
+   "val_video_auc": 0.9424,
+   "val_threshold": 0.75026,
+   "val_theft_recall_at_target": 0.5694
+  },
+  {
+   "epoch": 12,
+   "train_loss": 0.2726,
+   "val_loss": 0.4665,
+   "val_video_auc": 0.9479,
+   "val_threshold": 0.802184,
+   "val_theft_recall_at_target": 0.5833
+  },
+  {
+   "epoch": 13,
+   "train_loss": 0.2498,
+   "val_loss": 0.5167,
+   "val_video_auc": 0.9444,
+   "val_threshold": 0.768525,
+   "val_theft_recall_at_target": 0.5833
+  },
+  {
+   "epoch": 14,
+   "train_loss": 0.2412,
+   "val_loss": 0.4432,
+   "val_video_auc": 0.9479,
+   "val_threshold": 0.845535,
+   "val_theft_recall_at_target": 0.5833
+  },
+  {
+   "epoch": 15,
+   "train_loss": 0.2593,
+   "val_loss": 0.4615,
+   "val_video_auc": 0.9488,
+   "val_threshold": 0.832018,
+   "val_theft_recall_at_target": 0.5833
+  },
+  {
+   "epoch": 16,
+   "train_loss": 0.2358,
+   "val_loss": 0.493,
+   "val_video_auc": 0.9456,
+   "val_threshold": 0.802184,
+   "val_theft_recall_at_target": 0.5972
+  },
+  {
+   "epoch": 17,
+   "train_loss": 0.2262,
+   "val_loss": 0.5054,
+   "val_video_auc": 0.945,
+   "val_threshold": 0.785835,
+   "val_theft_recall_at_target": 0.6111
+  },
+  {
+   "epoch": 18,
+   "train_loss": 0.2471,
+   "val_loss": 0.4877,
+   "val_video_auc": 0.9462,
+   "val_threshold": 0.802184,
+   "val_theft_recall_at_target": 0.6111
+  },
+  {
+   "epoch": 19,
+   "train_loss": 0.2253,
+   "val_loss": 0.4852,
+   "val_video_auc": 0.9468,
+   "val_threshold": 0.817574,
+   "val_theft_recall_at_target": 0.5972
+  },
+  {
+   "epoch": 20,
+   "train_loss": 0.2321,
+   "val_loss": 0.4853,
+   "val_video_auc": 0.9468,
+   "val_threshold": 0.817574,
+   "val_theft_recall_at_target": 0.5972
+  }
+ ],
+ "train_minutes": 0.68
+}

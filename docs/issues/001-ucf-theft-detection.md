@@ -1,6 +1,6 @@
 # UCF-Crime: the alert rule misses real thefts, and ST-LSTM binding adds false alarms there
 
-**Status:** open (pending), [GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1). Found on 25 Nov 2026 in the UCF-Crime test evaluation.
+**Status:** fix implemented on branch `feature/ucf-theft-anomaly` (30 Nov 2026), see "Fix" below; still open as a research problem (Shoplifting recall is low), [GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1). Found on 25 Nov 2026 in the UCF-Crime test evaluation.
 
 ## What happens
 
@@ -53,9 +53,9 @@ The system as built is an **owner-protection** alarm (someone takes *your* bag).
 
 ## Possible fixes
 
-- [ ] A theft cue that doesn't need a visible owner: a person removing an item from where it rested (shelf, counter, floor) and leaving, using the ST-LSTM interaction head and item displacement.
-- [ ] A stricter hybrid binding threshold (or rules-only binding) on unfamiliar or low-resolution cameras, to remove the extra false alarms.
-- [ ] UCF-Crime anomaly pretraining, as planned in the project deck.
+- [x] A theft cue that doesn't need a visible owner. Implemented as a **scene alarm** trained on UCF-Crime itself, instead of the track-based cue, because UCF items are rarely detected (see "Fix").
+- [~] A stricter hybrid binding threshold on unfamiliar cameras: `--binding-threshold` was added to `evaluate_ucf.py` and `engine_options`. It is **not yet measured**: the VIRAT-trained ST-LSTM runs live on the other machine. Until then, use rules binding on UCF-like cameras.
+- [x] UCF-Crime training, as planned in the project deck (weakly supervised on the train split).
 - [ ] Labelled campus clips (currently out of scope) to evaluate the real deployment case.
 
 ## Evidence
@@ -63,3 +63,36 @@ The system as built is an **owner-protection** alarm (someone takes *your* bag).
 - Results and analysis: `docs/WORKLOG.md`, section "UCF-Crime alert results".
 - Reports: `docs/logs/ucf_rules_default.json`, `docs/logs/ucf_rules_moderate.json`, `docs/logs/ucf_hybrid_moderate_seed{0..4}.json`.
 - Reproduce: `docs/SETUP.md`, section 8 (`scripts/evaluate_ucf.py`, with `--binding hybrid --stlstm ...` for the ST-LSTM).
+
+## Fix (30 Nov 2026): owner-free scene alarm trained on UCF-Crime
+
+**Idea.** Keep the owner alarm and add a second, independent alarm that needs no owner.
+
+1. **Per-second features.** A frozen CLIP ViT-B/16 encoder embeds frames sampled at 4 fps; the embeddings are averaged into one feature per second.
+2. **Scoring.** A small causal temporal model scores every second for theft-like activity. It only looks backwards, so a live camera gets the same score.
+3. **Alarm.** It alerts once when the smoothed score stays above a threshold for 2 s while YOLO sees a person.
+
+UCF-Crime only says *whether* a training video contains a theft, not *when*. So training uses multiple-instance learning: the most suspicious seconds of a theft video should score high, and every second of a Normal video should score low.
+
+**Protocol, with no test-set tuning.**
+- **Training data:** the official UCF-Crime *train* split, 356 theft-category videos (Stealing, Shoplifting, Robbery, Burglary) and 240 Normal videos.
+- **Folds:** 5-fold cross-validation with a fixed recipe (20 epochs). Each training video is held out exactly once.
+- **Threshold:** one value, 0.921, set so that the pooled out-of-fold Normal training video (240 videos, 18.7 h) gets ≤ 0.5 false alerts/h; it measured 0.43/h.
+- **Testing:** the frozen models were evaluated once on the same 194 test videos and the same ±2 s matching rule as above.
+
+**Results on the UCF-Crime test split (YOLO11m@640 + BoT-SORT tracks; mean of 5 fold models, range in brackets):**
+
+| Alarms | Theft windows detected (of 52) | False alerts, 6.0 h Normal | Alerts outside windows in theft videos (1.67 h) | Per-second AUROC |
+| --- | --- | --- | --- | --- |
+| Owner alarm only (moderate rules), as before | 0 | 0 | 1 | n/a |
+| **Owner + scene alarm** | **10.0 (7–13)** | **0 (all folds)** | 15 (9–20) | **0.922 (0.918–0.928)** |
+
+By category (both alarms): Stealing 2–4 of 7, Burglary 3–5 of 15, Robbery 0–2 of 5, Shoplifting 0–3 of 25. Median lead time (window end minus alert) is 3–23 s.
+
+**What this means.**
+- WatchDog now detects real UCF-Crime thefts without a visible owner, about 1 in 5 labelled windows, while staying within the deck's false-alarm target on Normal video (0 vs ≤ 0.5/h).
+- The per-second AUROC of 0.92 shows the scorer ranks theft moments well. Most misses come from the conservative operating point.
+- Of the alerts outside the windows in theft videos, most fire *before* the labelled window (4–330 s early). Some of these are plausibly early cues such as casing, but the ±2 s rule counts them as false.
+- **Shoplifting is still the weak spot** (concealment is subtle at 320×240).
+- **Hybrid ST-LSTM binding:** the stricter-threshold option exists but is unmeasured here.
+- Reports: `docs/logs/ucf_v2_*.json`, `docs/logs/anomaly_*`. Reproduce: `docs/SETUP.md` section 10b.

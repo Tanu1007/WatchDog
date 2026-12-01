@@ -214,6 +214,38 @@ python scripts\evaluate_virat.py --data $DATA --split validation --predictions "
 # evaluate_ucf.py takes the same --binding / --stlstm options
 ```
 
+## 10b. Owner-free theft alarm on UCF-Crime (issue #1)
+
+The bag-owner alarm only fires when it saw who carried an item. Shoplifting, burglary and robbery rarely show that, so a second alarm scores each second of video for theft-like activity. It is a causal temporal model on frozen CLIP features, trained on UCF-Crime's video-level labels (multiple-instance learning). Both alarms feed the same event output. See `src/watchdog_cctv/anomaly.py`.
+
+```powershell
+python -m pip install -e ".[vision,eval,stlstm,anomaly]"   # adds open_clip_torch
+
+# Theft-focused subset (≈32 GB) straight out of the remote zip; no 103 GB download. Resumable.
+python scripts\download_ucf_subset.py --output "$DATA\raw\ucf_crime" --workers 6
+python scripts\build_manifest.py --data $DATA --verify     # works without UCF_Crimes.zip
+
+# Per-second CLIP ViT-B/16 features (≈70x real time per video on an RTX 5060; 4 threads)
+python scripts\extract_ucf_features.py --data $DATA --output "$DATA\features\ucf_clip_b16"
+
+# Official train split only, 5-fold cross-validation (≈1 min per fold on the GPU, fixed 20 epochs).
+# Each fold holds out a disjoint 20% of the training videos and saves their scores.
+foreach ($f in 0..4) { python scripts\train_anomaly.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --output "$DATA\runs\anomaly\fold$f" --fold $f }
+
+# One threshold for all folds: <= 0.5 false alerts/hour on the pooled out-of-fold training Normal
+# videos (240 videos, 18.7 h). Writes it into every fold's model.pt. The test split is never used.
+python scripts\calibrate_anomaly.py --runs (0..4 | % { "$DATA\runs\anomaly\fold$_" })
+
+# Evaluate on the test split: owner alarm, scene alarm, or both (needs the UCF tracks from section 8)
+python scripts\evaluate_ucf.py --data $DATA --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" `
+    --config configs\rules_virat_moderate.json --anomaly "$DATA\runs\anomaly\fold0" `
+    --features "$DATA\features\ucf_clip_b16" --alarms both --report "$DATA\eval\ucf_both_fold0.json"
+
+# Live / recorded video with both alarms
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly\fold0"
+```
+
 ## 11. Git
 
 The repository is on `main`. `data/`, `weights/`, `runs/` and `*.pt` are ignored: never commit VIRAT data or weights trained on it (usage agreement). `.gitattributes` stores text with LF endings, so Windows and macOS/Linux clones match.
