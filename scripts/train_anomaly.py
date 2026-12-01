@@ -131,10 +131,12 @@ def calibrate(videos, scores, policy, target):
     theft = [v for v in videos if v["label"] == 1]
     hours = sum(len(v["features"]) for v in normal) / 3600
     curve = []
+    # Same alerts as run_scene_alarm (tested), vectorized: smooth once, replay per threshold.
+    smoothed = {v["clip_id"]: anomaly.smooth(scores[v["clip_id"]], policy.smoothing_s) for v in videos}
     for threshold in THRESHOLDS:
         p = replace(policy, threshold=float(threshold), require_person=False)
-        false_alerts = sum(len(anomaly.run_scene_alarm(scores[v["clip_id"]], p)) for v in normal)
-        alerted = sum(bool(anomaly.run_scene_alarm(scores[v["clip_id"]], p)) for v in theft)
+        false_alerts = sum(len(anomaly.fast_alert_times(smoothed[v["clip_id"]], None, p)) for v in normal)
+        alerted = sum(bool(anomaly.fast_alert_times(smoothed[v["clip_id"]], None, p)) for v in theft)
         curve.append({
             "threshold": float(threshold),
             "normal_false_alerts": false_alerts,
@@ -156,6 +158,10 @@ def main():
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--fold", type=int, default=0, help="held-out fold; also the training seed unless --seed")
     parser.add_argument("--seed", type=int)
+    parser.add_argument(
+        "--exclude-fold", type=int,
+        help="also drop this fold from training (inner model for out-of-fold ensemble calibration)",
+    )
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--patience", type=int, default=15)
     parser.add_argument(
@@ -187,6 +193,12 @@ def main():
 
     videos = load_split(args.data, args.features, args.categories)
     train, val = hold_out(videos, args.folds, args.fold)
+    if args.exclude_fold is not None:
+        if args.exclude_fold == args.fold:
+            parser.error("--exclude-fold must differ from --fold")
+        _, dropped = hold_out(videos, args.folds, args.exclude_fold)
+        dropped_ids = {v["clip_id"] for v in dropped}
+        train = [v for v in train if v["clip_id"] not in dropped_ids]
     positives = [v for v in train if v["label"] == 1]
     negatives = [v for v in train if v["label"] == 0]
     print(
@@ -259,6 +271,7 @@ def main():
         "seed": args.seed,
         "fold": args.fold,
         "folds": args.folds,
+        "exclude_fold": args.exclude_fold,
         "best_epoch": best_epoch,
     })
     chosen_row = next(c for c in curve if c["threshold"] == threshold)

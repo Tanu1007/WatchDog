@@ -242,8 +242,15 @@ python scripts\evaluate_ucf.py --data $DATA --predictions "$DATA\tracks\ucf_crim
     --config configs\rules_virat_moderate.json --anomaly "$DATA\runs\anomaly\fold0" `
     --features "$DATA\features\ucf_clip_b16" --alarms both --report "$DATA\eval\ucf_both_fold0.json"
 
-# Live / recorded video with both alarms
-watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly\fold0"
+# Alarm timing + fold ensemble: 20 inner models (about 30 s each) for an out-of-fold ensemble threshold,
+# then the policy search with nested CV. Writes runs\anomaly\ensemble\ensemble.json.
+foreach ($k in 0..4) { foreach ($j in 0..4) { if ($k -ne $j) { python scripts\train_anomaly.py --data $DATA `
+    --features "$DATA\features\ucf_clip_b16" --output "$DATA\runs\anomaly\inner\k${k}_x$j" --fold $k --exclude-fold $j --seed (10*$k+$j) } } }
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\anomaly"
+
+# Live / recorded video with both alarms (an ensemble folder works anywhere a run folder does)
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly\ensemble"
 ```
 
 ## 11. Git

@@ -375,6 +375,34 @@ Reading:
 4. **Shoplifting is the weak category** (0–3/25): concealment is subtle at 320×240.
 5. Not done here: the stricter hybrid-binding threshold (`--binding-threshold`) needs the VIRAT ST-LSTM runs, which are on the other machine.
 
+### Part 4: alarm timing and fold ensemble (1 Dec 2026)
+
+**What changed:**
+- **Re-alerting:** `AlarmPolicy.realert_s` lets a long high-score episode alert again, so an early alert no longer hides the theft that follows.
+- **Ensemble:** one model that averages the 5 fold models (`runs/anomaly/ensemble/ensemble.json`).
+- **Tuning:** `scripts/tune_scene_alarm.py` searches 36 timing policies: hold time 1/2 s, reset 1/2/5 s, smoothing 1/3 s, re-alert off/10/30 s.
+
+**How it stays honest:**
+- Every threshold comes from training Normal video only (≤ 0.5 FA/h).
+- The ensemble threshold uses 20 inner models, so each training video is scored by models that never trained on it.
+- Timing settings need labelled theft times, which only the test split has. They are chosen by nested 2-fold cross-validation over test videos (10 repeats); a score never comes from settings picked on the same videos.
+
+| Scene alarm (test split, 52 theft windows, 6.0 h Normal) | Thefts detected | Normal false alerts | Stray alerts in theft videos |
+| --- | --- | --- | --- |
+| Before: single fold model, old timing (mean of 5) | 10.0 (7–13) | 0 | 13.6 |
+| Ensemble, old timing | 11 | 0 | 13 |
+| Single model, tuned timing (nested CV) | 11.9 ± 0.5 | 0 | 26.1 |
+| **Ensemble, tuned timing (nested CV)** | **11.2 ± 0.8** | **0** | **16.4** |
+| Ensemble, tuned timing chosen on all test videos (deployed; optimistic) | 14 (Stealing 3/7, Shoplifting 3/25, Robbery 2/5, Burglary 6/15) | 0 | 20 (incl. 1 owner-alarm) |
+
+Deployed policy: threshold 0.921, persistence 1 s, reset 2 s, smoothing 3 s, re-alert every 10 s. Ensemble per-second AUROC is 0.925 (single models 0.922).
+
+Reading:
+1. **Timing and ensembling give a real but small gain**, about +1 to +2 thefts out of 52 by the honest estimate. Normal false alerts stay at 0.
+2. **Re-alerting** drives most of it. It also adds stray alerts in theft videos, mostly before and after the labelled windows; the ensemble keeps these lower (16 vs 26).
+3. **The ensemble is the deployed model.** It matches the single models on detection, with fewer stray alerts and no fold-to-fold lottery (single models ranged 7–13).
+4. **The bottleneck is still the per-second scores.** Most missed thefts are never scored highly, especially Shoplifting. The next levers are the extra Normal training data (downloading now) and person-centred features.
+
 ## Decisions and why
 
 | Decision | Why |

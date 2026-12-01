@@ -1,0 +1,104 @@
+# Session log
+
+A running, step-by-step record of everything done in the Claude Code sessions on this laptop, so any step can be traced and undone. Newest entries go at the bottom. Detailed results live in [WORKLOG.md](WORKLOG.md); this file is the "what, why, where, how to undo" trail.
+
+## How to go back
+
+- Every code step is a git commit on branch `feature/ucf-theft-anomaly` (branched from `main` at `c80becb`). To inspect an older state: `git switch --detach <commit>`. To drop the newest commits locally: `git reset --hard <commit>`, but only if they were never pushed.
+- `main` is untouched until the branch is merged.
+- Data and models are outside git, under `C:\watchdog-data`. Each run writes to its own folder (listed below), so older runs stay in place unless an entry says they were deleted.
+
+| Rollback point | Commit | State |
+| --- | --- | --- |
+| Before any work here | `c80becb` (`main`) | Owner alarm only; UCF 0/52 |
+| Scene alarm v1 | `76d3ad8` | Code for the owner-free scene alarm |
+| Scene alarm v1 + docs | `5058f88` | Results 7–13/52, 0 Normal false alerts |
+
+---
+
+## 2026-11-30
+
+### 1. Read the repository (≈21:55 local)
+- Downloaded the repo as a zip (git was not available in that shell), read the README, the project context, ARCHITECTURE, SETUP, WORKLOG, issue 001 and the core code.
+- Wrote `session.md` (outside the repo, in `Desktop\Watchdog\`) as a context summary.
+- Undo: nothing to undo (read-only).
+
+### 2. Environment on this laptop (19:10–19:21)
+- RTX 5060 Laptop (8 GB). The installed Python 3.15 had no PyTorch build, so Python 3.12.10 was installed with winget (user scope).
+- venv `C:\watchdog-data\venv`: torch cu128, project extras `[vision,eval,stlstm]`, open_clip_torch.
+- Cloned the repo to `Desktop\Watchdog\WatchDog` and created branch `feature/ucf-theft-anomaly`.
+- Check: 49/49 existing tests passed.
+- Undo: delete `C:\watchdog-data\venv`; uninstall "Python 3.12" from Windows Apps.
+
+### 3. UCF-Crime subset download (19:21–19:41)
+- Decision (user): a theft-focused subset into `C:\watchdog-data`, outside OneDrive.
+- `scripts/download_ucf_subset.py` uses HTTP range requests to pull individual files out of the remote 103 GB zip. It fetched 801 files (31.8 GB), all CRC-checked:
+  - every Stealing, Shoplifting, Robbery and Burglary video
+  - the 150 test Normal videos
+  - 240 seeded-random training Normal videos
+- `scripts/build_manifest.py` now works without the zip. Manifest `verify: 0 problems`.
+- Files: `C:\watchdog-data\raw\ucf_crime\`, `splits.csv`, `annotations\ucf_crime_temporal.json`, log `docs/logs/2026-11-30_ucf_subset_download.log`.
+- Undo: delete `C:\watchdog-data\raw\ucf_crime\UCF_Crimes`.
+
+### 4. Owner-free scene alarm, code (19:25–19:40, commit `76d3ad8`)
+- Decision (user): add a second alarm trained on UCF-Crime and keep the owner alarm.
+- `src/watchdog_cctv/anomaly.py`:
+  - CLIP ViT-B/16 features at 4 fps, averaged per second
+  - causal temporal scorer
+  - MIL loss for video-level labels
+  - `SceneAlarm`: smoothed score ≥ threshold for 2 s while a person is present
+  - `StreamingScene` for live video
+- Scripts: `extract_ucf_features.py`, `train_anomaly.py`, `calibrate_anomaly.py`.
+- `evaluate_ucf.py`: `--anomaly/--features/--alarms`, a per-second AUROC, and `--binding-threshold`.
+- `watchdog video --anomaly <run>`.
+- 13 new tests, including live == offline scores. 62/62 pass.
+- Undo: `git revert 76d3ad8` (or reset to `c80becb`).
+
+### 5. Features and tracks (19:45–22:10)
+- CLIP features for 790 videos (40.3 h) in 25 min, written to `C:\watchdog-data\features\ucf_clip_b16\`.
+- YOLO11m@640 + BoT-SORT tracks for the 194 test videos, written to `C:\watchdog-data\tracks\ucf_crime_yolo11m_640_botsort\`.
+
+### 6. Training iterations (20:12–20:50)
+- **Try 1:** 20% hold-out, lr 1e-3. The model overfit by epoch 3 and was overconfident; only 16/71 held-out theft videos alerted at ≤ 0.5 FA/h. Deleted.
+- **Try 2:** stronger regularization and selection by recall at the target. Per-fold thresholds varied from 0.09 to 0.995. Overwritten.
+- **Final:** stratified 5-fold CV, fixed 20 epochs, one threshold (0.921) calibrated on the pooled out-of-fold training Normal video (18.7 h, 0.43 FA/h).
+  - Runs: `C:\watchdog-data\runs\anomaly\fold0..4`; calibration in `runs\anomaly\calibration.json`.
+  - `model_fold_threshold.pt` keeps each fold's own threshold.
+
+### 7. Test evaluation and docs (22:10–22:47, commits `d2114d7`, `5058f88`)
+- **Owner + scene alarm:** 7–13 of 52 theft windows (mean 10); the owner alarm alone gets 0/52.
+- **False alerts:** 0 in 6 h of Normal video on every fold.
+- **Per-second AUROC:** 0.92.
+- **Live check:** `watchdog video --anomaly` alerted at the same second as offline.
+- Docs updated: WORKLOG Part 3, issue 001, SETUP 10b, ARCHITECTURE, README. Reports are in `docs/logs/ucf_v2_*`.
+- Undo: `git revert d2114d7 5058f88`.
+
+## 2026-12-01
+
+### 8. Options to raise theft detection (discussion)
+- Listed 10 options. The user chose (1) re-tuning the alarm timing and (2) a 5-fold model ensemble, plus keeping this log file.
+
+### 9. Alarm timing and ensemble, code (start ≈00:10)
+- `anomaly.py`:
+  - `AlarmPolicy.realert_s` (default 0, which keeps the old behaviour): a long episode alerts again every N s.
+  - `smooth()` and `fast_alert_times()`: a vectorized replay of `SceneAlarm` used for tuning. A test checks it gives identical alert times on 300 random cases.
+  - `SceneScorer` loads an ensemble folder (`ensemble.json` lists the member runs; scores are the mean of member probabilities).
+- `train_anomaly.py --exclude-fold J`: trains an "inner" model without folds k and J. The 20 inner models (`C:\watchdog-data\runs\anomaly\inner\k{k}_x{j}`) give ensemble scores on each training video from models that never saw it, so the ensemble threshold is calibrated without the test set.
+- `scripts/tune_scene_alarm.py`: thresholds come from training Normal video only. The timing settings (persistence 1/2 s, reset 1/2/5 s, smoothing 1/3 s, re-alert off/10/30 s) are chosen by nested 2-fold cross-validation over test videos with 10 repeats, so the reported numbers are never from settings chosen on the same videos.
+- Tests: 65/65 pass.
+- Undo: the code changes are in the commit after `5058f88`; the old fold runs in `runs\anomaly\fold0..4` are not modified.
+- Speed fix: `train_anomaly.py` calibration now uses `fast_alert_times`, which gives identical results to the old loop. Inner model k0_x1 was trained with the old loop (≈5 min); the rest use the new one.
+
+### 10. Download the remaining training Normal videos (user request, started ≈00:20)
+- `download_ucf_subset.py --train-normal 800` selects all 800 training Normal videos (1,361 files, 89.6 GB in total) and skips the 801 files already present. About 58 GB is new.
+- Log: `C:\watchdog-data\download_ucf_normals.log`; file list: `raw\ucf_crime\subset_files_800normal.txt`.
+- Plan: finish steps 9 and 10 on the current data first, so the gain from timing and ensembling is measured on its own. Then extract features for the new videos and retrain the folds with 800 Normal videos as a separate, comparable step.
+- Undo: the original 240 training Normal videos are the ones with a `.npy` in `features\ucf_clip_b16`; delete any other `Training_Normal_Videos_Anomaly` files. (`subset_files.txt` now lists all 800.)
+
+### 11. Results of steps 9 (timing) and 2 (ensemble) (≈00:45)
+- 20 inner models trained (`runs\anomaly\inner`); policy search in `runs\anomaly\tuning\tuning.json`, copied to `docs/logs/anomaly_tuning_nested_cv.json`.
+- **Honest (nested CV) estimate:** the ensemble with tuned timing finds 11.2 ± 0.8 of 52 thefts (before: 10.0), with 0 Normal false alerts and 16.4 stray alerts in theft videos (before: 13.6). Tuned single models: 11.9 ± 0.5, but 26.1 stray alerts.
+- **Deployed:** `runs\anomaly\ensemble\ensemble.json` (mean of fold0..4; threshold 0.921, persistence 1 s, reset 2 s, smoothing 3 s, re-alert 10 s). On all test videos (optimistic, because the timing was chosen on them): 14/52, 0 Normal false alerts. Report: `docs/logs/ucf_v3_both_ensemble.json`.
+- **Live check:** `watchdog video --anomaly runs\anomaly\ensemble` on Robbery048 alerted at 22.0 s, the same as offline.
+- **Conclusion:** a small real gain. The per-second scores are now the bottleneck, which points to more Normal data (step 10, downloading) and person-centred features.
+- Undo: to get the old behaviour, point `--anomaly` at `runs\anomaly\fold0` (the fold models are unchanged); the code is in the next commit.

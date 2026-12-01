@@ -53,6 +53,39 @@ class SceneAlarmTest(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         self.assertGreater(alerts[0].cue_timestamp, 6.0)
 
+    def test_realert_while_episode_stays_high(self):
+        policy = anomaly.AlarmPolicy(0.5, 2.0, 3.0, 1.0, require_person=False, realert_s=5.0)
+        alerts = anomaly.run_scene_alarm([0.9] * 20, policy)
+        self.assertEqual([a.decision_timestamp for a in alerts], [3.0, 8.0, 13.0, 18.0])
+        # re-alerting does not bridge a short gap: the second run is not re-armed
+        gap = [0.9] * 4 + [0.1] * 2 + [0.9] * 10
+        self.assertEqual(len(anomaly.run_scene_alarm(gap, policy)), 1)
+
+    def test_fast_alert_times_matches_scene_alarm(self):
+        import random
+
+        import numpy as np
+
+        rng = random.Random(0)
+        for trial in range(300):
+            n = rng.randint(1, 120)
+            scores = [rng.random() ** rng.choice([0.3, 1, 3]) for _ in range(n)]
+            present = [rng.random() < 0.85 for _ in range(n)]
+            policy = anomaly.AlarmPolicy(
+                threshold=rng.choice([0.2, 0.5, 0.7, 0.9]),
+                persistence_s=rng.choice([0.5, 1.0, 2.0, 3.0]),
+                clear_s=rng.choice([0.5, 1.0, 2.0, 5.0]),
+                smoothing_s=rng.choice([1.0, 3.0, 5.0]),
+                require_person=rng.random() < 0.7,
+                realert_s=rng.choice([0.0, 0.0, 3.0, 10.0]),
+            )
+            people = [{1: 1} if p else {} for p in present]
+            slow = [a.decision_timestamp for a in anomaly.run_scene_alarm(scores, policy, people)]
+            fast = anomaly.fast_alert_times(
+                anomaly.smooth(scores, policy.smoothing_s), np.array(present), policy
+            )
+            self.assertEqual(slow, fast, f"trial {trial}: {policy}")
+
     def test_policy_validation(self):
         with self.assertRaises(ValueError):
             anomaly.AlarmPolicy(threshold=1.5)
@@ -128,6 +161,38 @@ class ModelTest(unittest.TestCase):
             features = torch.randn(12, 8).numpy()
             model.eval()
             self.assertEqual(anomaly.score_features(loaded, features).shape, (12,))
+
+
+@unittest.skipIf(torch is None, "torch not installed")
+class EnsembleTest(unittest.TestCase):
+    def test_ensemble_scores_are_member_mean(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            members = []
+            for k in range(3):
+                torch.manual_seed(k)
+                run = folder / f"fold{k}"
+                run.mkdir()
+                anomaly.save(run / "model.pt", anomaly.build_model(dim=8, hidden=4), {"policy": {}})
+                members.append(run)
+            ensemble = folder / "ensemble"
+            ensemble.mkdir()
+            (ensemble / "ensemble.json").write_text(json.dumps({
+                "members": [str(m) for m in members],
+                "policy": {"threshold": 0.7, "realert_s": 20.0},
+            }))
+            features = np.random.default_rng(0).normal(size=(15, 8)).astype(np.float32)
+            scorer = anomaly.SceneScorer(ensemble)
+            expected = np.mean([anomaly.SceneScorer(m).scores(features) for m in members], axis=0)
+            np.testing.assert_allclose(scorer.scores(features), expected, atol=1e-6)
+            self.assertEqual(scorer.policy.threshold, 0.7)
+            self.assertEqual(scorer.policy.realert_s, 20.0)
 
 
 class FakeEncoder:

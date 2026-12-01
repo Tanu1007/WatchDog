@@ -268,6 +268,7 @@ class AlarmPolicy:
     clear_s: float = 5.0
     smoothing_s: float = 3.0
     require_person: bool = True
+    realert_s: float = 0.0  # > 0: alert again every realert_s while one episode stays high
 
     def __post_init__(self):
         if not 0 < self.threshold < 1:
@@ -277,6 +278,8 @@ class AlarmPolicy:
                 raise ValueError(f"{name} must be positive")
         if self.smoothing_s < 1:
             raise ValueError("smoothing_s must be at least 1 (one snippet)")
+        if self.realert_s < 0:
+            raise ValueError("realert_s must be >= 0 (0 disables re-alerting)")
 
     @classmethod
     def from_dict(cls, payload):
@@ -289,6 +292,11 @@ class SceneAlarm:
 
     timestamp: when the snippet's score became available (snippet end).
     people: {track_id: frames seen} for person tracks visible during the snippet.
+
+    One alert per episode; the alarm re-arms after clear_s below threshold.
+    With policy.realert_s > 0, an episode that stays high alerts again every
+    realert_s seconds (a long theft is not hidden behind an early alert).
+    ``fast_alert_times`` replays the same logic vectorized, for tuning.
     """
 
     def __init__(self, policy: AlarmPolicy, camera_id="camera-1"):
@@ -300,6 +308,7 @@ class SceneAlarm:
         self.below_since = None
         self.armed = True
         self.people = {}
+        self.last_alert = None
 
     def update(self, timestamp, score, people=None):
         p = self.policy
@@ -313,8 +322,17 @@ class SceneAlarm:
                 self.people = {}
             for track_id, count in people.items():
                 self.people[track_id] = self.people.get(track_id, 0) + count
-            if self.armed and timestamp - self.above_since + 1e-9 >= p.persistence_s:
+            fire = self.armed and timestamp - self.above_since + 1e-9 >= p.persistence_s
+            fire = fire or (
+                not self.armed
+                and p.realert_s > 0
+                and self.last_alert is not None
+                and self.last_alert >= self.above_since
+                and timestamp - self.last_alert + 1e-9 >= p.realert_s
+            )
+            if fire:
                 self.armed = False
+                self.last_alert = timestamp
                 actor = max(self.people, key=self.people.get) if self.people else None
                 return Alert(
                     event_id=uuid4().hex,
@@ -335,6 +353,55 @@ class SceneAlarm:
         if timestamp - self.below_since + 1e-9 >= p.clear_s:
             self.armed = True
         return None
+
+
+def smooth(scores, smoothing_s):
+    """The SceneAlarm EMA over a whole score sequence (float64 array)."""
+    import numpy as np
+
+    alpha = 2.0 / (smoothing_s + 1.0)
+    out = np.empty(len(scores), dtype=np.float64)
+    value = None
+    for i, score in enumerate(scores):
+        value = float(score) if value is None else alpha * float(score) + (1 - alpha) * value
+        out[i] = value
+    return out
+
+
+def fast_alert_times(smoothed, present, policy):
+    """Decision times of SceneAlarm alerts, from pre-smoothed scores.
+
+    smoothed: smooth(scores, policy.smoothing_s); present: bool per second (or
+    None = always). Equivalent to run_scene_alarm, but loops over above-
+    threshold runs instead of seconds, so threshold sweeps are cheap.
+    """
+    import numpy as np
+
+    above = smoothed >= policy.threshold
+    if present is not None and policy.require_person:
+        above &= present
+    if not above.any():
+        return []
+    edges = np.diff(np.concatenate(([0], above.astype(np.int8), [0])))
+    starts = np.flatnonzero(edges == 1)
+    ends = np.flatnonzero(edges == -1) - 1
+    first = math.ceil(policy.persistence_s - 1e-9)
+    every = math.ceil(policy.realert_s - 1e-9) if policy.realert_s > 0 else 0
+    times = []
+    armed = True
+    previous_end = None
+    for start, end in zip(starts, ends):
+        if previous_end is not None and (start - previous_end - 2) + 1e-9 >= policy.clear_s:
+            armed = True
+        if armed and start + first <= end:
+            index = start + first
+            armed = False
+            times.append(index + 1.0)
+            while every and index + every <= end:
+                index += every
+                times.append(index + 1.0)
+        previous_end = end
+    return times
 
 
 def people_per_second(frames, seconds):
@@ -362,18 +429,35 @@ def run_scene_alarm(scores, policy, people=None, camera_id="evaluation"):
 
 
 class SceneScorer:
-    """Load a train_anomaly run folder: model, feature standardization, policy."""
+    """Load a scene-alarm run: one train_anomaly run folder (model.pt), or an
+    ensemble folder whose ensemble.json lists member runs and holds the policy.
+    An ensemble scores each second with the mean of its members' probabilities.
+    """
 
     def __init__(self, run, device="cpu"):
         run = Path(run)
-        self.model, checkpoint = load(run / "model.pt", device)
         self.device = device
-        self.policy = AlarmPolicy.from_dict(checkpoint.get("policy", {}))
+        manifest = run / "ensemble.json"
+        if manifest.exists():
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            members = [Path(m) if Path(m).is_absolute() else run / m for m in payload["members"]]
+            loaded = [load(m / "model.pt", device) for m in members]
+            self.models = [model for model, _ in loaded]
+            checkpoint = loaded[0][1]
+            self.policy = AlarmPolicy.from_dict(payload["policy"])
+        else:
+            model, checkpoint = load(run / "model.pt", device)
+            self.models = [model]
+            self.policy = AlarmPolicy.from_dict(checkpoint.get("policy", {}))
+        self.model = self.models[0]
+        self.receptive_field = max(m.receptive_field for m in self.models)
         self.encoder_name = checkpoint.get("encoder", f"{CLIP_MODEL}/{CLIP_PRETRAINED}")
         self.sample_fps = checkpoint.get("sample_fps", 4.0)
 
     def scores(self, features):
-        return score_features(self.model, features, self.device)
+        import numpy as np
+
+        return np.mean([score_features(m, features, self.device) for m in self.models], axis=0)
 
 
 class StreamingScene:
@@ -388,7 +472,7 @@ class StreamingScene:
         self.encoder = encoder or FrameEncoder(device)
         self.alarm = SceneAlarm(self.scorer.policy, camera_id)
         self.interval = 1.0 / float(self.scorer.sample_fps or 4.0)
-        self.window = self.scorer.model.receptive_field
+        self.window = self.scorer.receptive_field
         self.next_sample = 0.0
         self.second = 0
         self.total = None
