@@ -325,3 +325,9 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - **The default model has NOT been changed.** The README still points to `runs\exp\person\ensemble_realert30`. Since round 3 found nothing that deploys better, keeping it is the natural choice, but switching is the user's decision.
 - Full numbers: `docs\logs\exp3_summary_round3.json` (copy of `C:\watchdog-data\runs\exp3\summary.json`). Models: `C:\watchdog-data\runs\exp3\<experiment>\` (`person_spike` reuses `C:\watchdog-data\runs\exp\person\`).
 - Undo: revert this docs commit; no code, data or default model was changed.
+
+## Step 21 - Decision after round 3 (2026-12-02)
+
+- The user chose to **keep the current default** (person crops, `runs\exp\person\ensemble_realert30`). No code, model or data changed.
+- The hourly scheduled task `watchdog-improvement-plan-resume` is turned off, since round 3 is finished.
+- Undo: nothing to undo; to switch later, point the README default at another `ensemble_spike` from `docs\logs\exp3_summary_round3.json`.
