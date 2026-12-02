@@ -198,3 +198,9 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 - **To resume later:**
   1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File C:\watchdog-data\start_plan.ps1`. It continues from the 194 saved files and retrains mem61 fold0, whose report write had failed.
   2. Re-enable the scheduled task from the app's Scheduled section, or ask Claude to.
+
+### 16b. Resumed (user request, 22:01)
+- Restarted `C:\watchdog-data\start_plan.ps1` as process 8796. Person-crop extraction continued from the 194 saved files (1,156 left, about 55× real time).
+- The 61 s memory variant restarted at fold 0. Fold 0 finished at 22:02, so the JSON path fix is confirmed.
+- The hourly task `watchdog-improvement-plan-resume` is re-enabled. Its prompt now leaves a job with `"state": "paused"` alone.
+- Expected order, all automatic: mem61 → mem125 → choose memory length (training-only metric) → person-crop experiment → motion extraction → motion and person+motion experiments → summary. Estimated total: about 6–7 h.
