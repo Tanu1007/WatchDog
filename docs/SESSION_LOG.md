@@ -259,3 +259,4 @@ Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled 
 - **The default model has NOT been changed.** The README still points to `runs\anomaly_n800\ensemble_realert30`. Switching to `C:\watchdog-data\runs\exp\person\ensemble_realert30` is the user's decision.
 - Full numbers: `docs\logs\exp_summary_rounds1_2.json` (copy of `C:\watchdog-data\runs\exp\summary.json`). Models: `C:\watchdog-data\runs\exp\<experiment>\`.
 - Undo: revert this docs commit; no code, data or default model was changed.
+- 04:06: checked the step 17 write-up against the raw reports; every number matches. The hourly task `watchdog-improvement-plan-resume` is disabled now that the plan is finished. The default-model decision is still open.
