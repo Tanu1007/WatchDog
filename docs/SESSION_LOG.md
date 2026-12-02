@@ -351,3 +351,4 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - Full numbers: `docs\logs\exp4_summary_round4.json`. Run log and checkpoints: `C:\watchdog-data\runs\exp4`.
 - Code: commits `444fa03` (prepare, overlap check, `--extra-train`, resumable `run_shoplift_plan.py`), `4f06283` (summary fix). Resume: `C:\watchdog-data\start_shoplift.ps1`; Windows logon task `WatchDog-resume-round4`.
 - Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp4`, the `zen_*` files in the feature folders and `C:\watchdog-data\raw\zenodo_shoplifting*`. No default model change to undo.
+- **Decision (2026-12-02):** after round 4 the user chose to keep the current person-crop model as the default (`C:\watchdog-data\runs\exp\person\ensemble_realert30`); `ext_bal` is not used.
