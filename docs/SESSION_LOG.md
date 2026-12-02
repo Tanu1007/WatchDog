@@ -17,6 +17,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | 800 Normal videos | `71c9b03` | Ensemble 21.9/52 (CV), 23/52 deployed, 0.17–0.37 Normal FA/h (models in `runs\anomaly_n800`) |
 | Re-alert 30 s (deployed) | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
 | Round 1+2 code | `296d36a` | Longer memory, person-crop and motion features, resumable plan (results pending) |
+| **Person crops default (current)** | `421a6c4` | 20.3/52 (CV), 23/52 deployed, 0.33 Normal FA/h; model `runs\exp\person\ensemble_realert30` |
 | Round 1+2 results (docs) | `1ffb757` | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
 
 ---
@@ -269,3 +270,15 @@ Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled 
 - **Default updated:** README (path and numbers), SETUP (extract → plan → live command), the WORKLOG decision table, and issue 001.
 - **New default:** `C:\watchdog-data\runs\exp\person\ensemble_realert30`. Policy: threshold 0.891, persistence 2 s, reset 5 s, smoothing 3 s, re-alert 30 s. Live use needs `yolo11n.pt` in the working folder; Ultralytics downloads it if missing.
 - **Rollback:** point `--anomaly` back at `C:\watchdog-data\runs\anomaly_n800\ensemble_realert30`, or revert this commit. Nothing on disk was removed.
+- **Why the new default still misses (29 missed windows):**
+
+  | Category | Caught | Never scored high | Near miss (≥ 60% of threshold) | Alert in the 60 s before the window |
+  | --- | --- | --- | --- | --- |
+  | Shoplifting | 6/25 | 15 | 1 | 3 |
+  | Burglary | 8/15 | 2 | 4 | 1 |
+  | Robbery | 3/5 | 2 | 0 | 0 |
+  | Stealing | 6/7 | 0 | 0 | 1 |
+
+  - Missed shoplifting windows are very short: 2–15 s, 12 of 19 are ≤ 7 s.
+  - People were detected in almost all of them (only 1 Shoplifting and 1 Burglary window had nearly no people).
+  - Shoplifting has only 29 training videos, against 145 Robbery, 95 Stealing and 87 Burglary.
