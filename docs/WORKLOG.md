@@ -484,6 +484,24 @@ Same recipe as Part 6 (person crops, 13 s memory, re-alert 30 s). Tried: a spike
 - **The default model has NOT been changed.** The README still points to `runs\exp\person\ensemble_realert30`. Since round 3 found nothing that deploys better, keeping it is the natural choice, but switching is the user's decision.
 - Full numbers: `docs\logs\exp3_summary_round3.json` (copy of `C:\watchdog-data\runs\exp3\summary.json`). Models: `C:\watchdog-data\runs\exp3\<experiment>\` (`person_spike` reuses `C:\watchdog-data\runs\exp\person\`).
 
+### Part 8: round 4 — extra shoplifting footage (2 Dec 2026)
+
+- **Data:** Zenodo 10149996 (UET Lahore, CC BY 4.0, MD5-checked): 431 shoplifting + 363 normal clips, about 4 s each, 640x352 at 30 fps, trims of the same store recordings. Normalized to UCF format (`scripts/prepare_extra_videos.py`: letterbox to 320x240, 30 fps, mp4v; 0 duplicates or unreadable clips dropped) and saved under `C:\watchdog-data\raw\zenodo_shoplifting_norm`.
+- **Leak check** (`scripts/check_extra_overlap.py`): the best CLIP cosine of any external second against any UCF test second is 0.928 (median 0.854, 99th percentile 0.910); 0 clips reached the 0.95 cut. The closest pair was inspected by eye: two different stores.
+- **Protocol:** the external clips are only added to the training side of every fold (`train_anomaly.py --extra-train`). UCF folds, held-out videos, pooled calibration on UCF training Normal video (<= 0.5 FA/h), inner models, timing search (re-alert 30 s, spike searched) and the UCF test are unchanged.
+
+| Variant | Training thefts alerted | Training Shoplifting | Nested CV windows | CV Normal FA / 6 h | Deployed windows | Normal FA/h | Stray alerts | Deployed Stealing · Shoplifting · Robbery · Burglary |
+|---|---|---|---|---|---|---|---|---|
+| current default (person) | 263/356 (0.739) | 13/29 | 20.2 ± 0.98 | 0.6 | 23/52 | 0.333 | 38 | 6/7 · 6/25 · 3/5 · 8/15 |
+| ext (+ Zenodo clips) | 248/356 (0.697) | 13/29 | 19.5 ± 0.67 | 1.0 | 21/52 | 0.166 | 45 | 6/7 · 5/25 · 3/5 · 7/15 |
+| ext_bal (+ Zenodo, category-balanced) | 269/356 (0.756) | 15/29 | 20.3 ± 1.27 | 1.7 | 23/52 | 0.166 | 47 | 6/7 · 4/25 · 3/5 · 10/15 |
+
+- **Training-only rule picks `ext_bal`** (269 vs 263 held-out training thefts; Shoplifting 15/29 vs 13/29). Ensemble: `C:\watchdog-data\runs\exp4\ext_bal\ensemble_spike`.
+- **But the gain does not reach the UCF test.** ext_bal deploys the same 23/52 as the current model; Shoplifting drops to 4/25 (current 6/25), Burglary rises to 10/15. Normal false alerts are lower deployed (0.166/h) but higher in nested CV (1.7 vs 0.6 per 6 h), and stray alerts on theft videos rise to 47 (current 38). Nested CV 20.3 vs 20.2 is within the spread.
+- Plain `ext` is worse on every count. The external clips are short staged acts in bright modern stores, while UCF shoplifting is long, grainy CCTV; the domain gap likely explains why they do not help.
+- **The default model has NOT been changed** (`C:\watchdog-data\runs\exp\person\ensemble_realert30`). Switching is the user's decision.
+- Full numbers: `docs\logs\exp4_summary_round4.json`. Run log and checkpoints: `C:\watchdog-data\runs\exp4`.
+
 ## Decisions and why
 
 | Decision | Why |
