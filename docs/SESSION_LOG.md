@@ -20,6 +20,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | **Person crops default (current)** | `421a6c4` | 20.3/52 (CV), 23/52 deployed, 0.33 Normal FA/h; model `runs\exp\person\ensemble_realert30` |
 | Round 3 code | `58b1c3f` | Spike path, balanced sampling, top-k, per-source norm (results pending) |
 | Round 1+2 results (docs) | `1ffb757` | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
+| Round 3 results (docs) | `COMMIT_PENDING` | Nothing beat person crops; spike path never chosen; Shoplifting ≤ 6/25; default model unchanged |
 
 ---
 
@@ -302,3 +303,25 @@ Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled 
 - **Resume by hand:** `powershell -NoProfile -ExecutionPolicy Bypass -File C:\watchdog-data\start_round3.ps1`.
 - **Estimated time:** about 2–3 h.
 - Note: the first launch used a start script with wrong log paths, so its console output went to `runs\exp\plan_stdout.log`. The script is fixed; the job itself was unaffected.
+
+### 20. Results of round 3 (plan finished 2026-12-02 05:40; written up by the scheduled task)
+
+Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants use global CLIP + person crops, 13 s memory, re-alert 30 s; the timing search included the spike path.
+
+| Experiment | Training options | Held-out training theft recall (selection metric) | Thefts, nested CV (of 52) | Normal FA per 6 h (CV) | Deployed thefts (of 52) | Deployed Normal FA/h | Stray alerts in theft videos | Spike path deployed? | Stealing / Shoplifting / Robbery / Burglary (deployed) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| current default (person crops, `runs\exp\person\ensemble_realert30`) | (none) | 0.739 | 20.3 ± 1.1 | 0.7 | 23 | 0.333 | 38 | no | 6/7 · 6/25 · 3/5 · 8/15 |
+| **person_spike** | **(none)** | **0.739** | **20.2 ± 0.98** | **0.6** | **23** | **0.333** | **38** | **no (spike_threshold 0)** | **6/7 · 6/25 · 3/5 · 8/15** |
+| bal | `--balance-categories` | 0.739 | 20.2 ± 1.25 | 2.5 | 23 | 0.499 | 40 | no (spike_threshold 0) | 6/7 · 5/25 · 3/5 · 9/15 |
+| topk32 | `--topk-fraction 0.03125` | 0.711 | 20.6 ± 1.43 | 0.3 | 23 | 0.000 | 44 | no (spike_threshold 0) | 6/7 · 5/25 · 3/5 · 9/15 |
+| bal_topk32 | `--balance-categories --topk-fraction 0.03125` | 0.719 | 20.6 ± 1.28 | 1.9 | 23 | 0.333 | 44 | no (spike_threshold 0) | 6/7 · 5/25 · 3/5 · 9/15 |
+| pm_norm | `--per-source-norm (+ S3D motion features)` | 0.579 | 17.7 ± 0.78 | 1 | 19 | 0.166 | 36 | no (spike_threshold 0) | 4/7 · 5/25 · 3/5 · 7/15 |
+
+- **Recommended by the training-only metric (held-out training theft recall): `person_spike`**, ensemble `C:\watchdog-data\runs\exp\person\ensemble_spike`. `person_spike` and `bal` tie at 0.7388; the plan kept `person_spike` (no extra training option). `topk32` 0.7107, `bal_topk32` 0.7191, `pm_norm` 0.5787.
+- **The spike alarm path was never chosen.** In every experiment the timing search picked `spike_threshold` = 0, so the deployed policies are plain threshold + persistence. `person_spike` therefore deploys exactly like the current default: 23/52, 0.333 Normal FA/h (within the 0.5/h target), 38 stray alerts, nested CV 20.2 ± 0.98 (current default 20.3 ± 1.1).
+- **Shoplifting did not improve.** Best deployed Shoplifting is 6/25 (current default 6/25); balanced sampling, top-k 1/32 and motion all reach 5/25. They trade one Shoplifting for one Burglary (8 → 9/15) at the same 23/52 total.
+- `topk32` is the only variant with fewer Normal false alerts (0.000/h deployed, 0.3 per 6 h in CV) and a slightly higher CV mean (20.6 ± 1.43), but it has more stray alerts (44 vs 38) and a lower training metric, so the training-only rule does not pick it. `bal` reaches 0.499 FA/h deployed, right at the target.
+- Motion with per-source LayerNorm (`pm_norm`) no longer collapses (round 2: about 10/52) but is still worse than without motion: 17.7 CV, 19/52 deployed, Stealing 4/7. Its per-second AUROC is the highest (0.921), so the gain does not reach the alarm level.
+- **The default model has NOT been changed.** The README still points to `runs\exp\person\ensemble_realert30`. Since round 3 found nothing that deploys better, keeping it is the natural choice, but switching is the user's decision.
+- Full numbers: `docs\logs\exp3_summary_round3.json` (copy of `C:\watchdog-data\runs\exp3\summary.json`). Models: `C:\watchdog-data\runs\exp3\<experiment>\` (`person_spike` reuses `C:\watchdog-data\runs\exp\person\`).
+- Undo: revert this docs commit; no code, data or default model was changed.
