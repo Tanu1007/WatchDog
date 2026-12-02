@@ -220,3 +220,19 @@ A running, step-by-step record of everything done in the Claude Code sessions on
   - the person-crop experiment was on its last inner model
   - motion extraction was at 840 of 1,350 videos (46× real time)
 - Note: `status.json` shows a stale `paused_note` key, re-written from the job's in-memory copy. It is harmless: the auto-resume check only reads `state`, which is `running`.
+
+### 16d. Round 1b (person crops) and round 2 (motion) results (01:11 and 01:56)
+
+| Variant | Held-out training thefts alerted (selection metric) | Thefts, nested CV (of 52) | Normal FA per 6 h (CV) | Deployed thefts | Deployed Normal FA/h | Stray in theft videos | Stealing / Shoplifting / Robbery / Burglary |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline: global CLIP, 13 s | 240/356 | 19.2 ± 1.5 | 3.1 | 21 | 0.499 | 45 | 5/7 · 5/25 · 2/5 · 9/15 |
+| **+ person crops** | **263/356** | **20.3 ± 1.1** | **0.7** | **23** | **0.333** | 38 | 6/7 · 6/25 · 3/5 · 8/15 |
+| + motion (S3D) | 153/356 | 8.8 ± 0.6 | 0 | 10 | 0 | 23 | 2/7 · 2/25 · 1/5 · 5/15 |
+
+- **Person crops help on every measure that counts:**
+  - more held-out training thefts (+23)
+  - more test thefts (+1.1 CV, +2 deployed)
+  - far fewer Normal false alerts (CV 0.7 vs 3.1 per 6 h, so the alarm is now well inside the 0.5/h target)
+  - fewer stray alerts
+- **Motion features, as configured, hurt badly.** A likely cause is scale: the S3D vectors are 1,024-D and unnormalized (norm ≈ 15), while the CLIP features are unit length, so they dominate the small scorer. This is a reasonable next fix (normalize or reduce them), not yet tried.
+- The person+motion experiment is running (started 01:56); the final summary follows.
