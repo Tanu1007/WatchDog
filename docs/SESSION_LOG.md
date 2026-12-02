@@ -17,7 +17,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | 800 Normal videos | `71c9b03` | Ensemble 21.9/52 (CV), 23/52 deployed, 0.17–0.37 Normal FA/h (models in `runs\anomaly_n800`) |
 | Re-alert 30 s (deployed) | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
 | Round 1+2 code | `296d36a` | Longer memory, person-crop and motion features, resumable plan (results pending) |
-| Round 1+2 results (docs) | COMMIT_PENDING | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
+| Round 1+2 results (docs) | `1ffb757` | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
 
 ---
 
