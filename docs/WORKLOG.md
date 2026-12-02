@@ -472,6 +472,7 @@ Same 800-Normal recipe and re-alert 30 s as Part 5; each variant has its own nes
 | UCF-Crime for anomaly pretraining and alert evaluation | It has 1,900 real CCTV videos in 13 anomaly categories, including Stealing and Shoplifting, with temporal labels on the test set. |
 | Full UCF-Crime zip rather than a 16 GB subset | Once the 1.86 TB drive was connected, space was no longer a constraint, and the normal training videos are needed for weakly supervised training. |
 | `--stride 2` for VIRAT tracks | VIRAT is about 30 FPS; the deck's windows are 60 frames at 15 FPS. |
+| Default scene model: global CLIP + person crops (`runs/exp/person/ensemble_realert30`) | User choice (2 Dec), after it won on the training-only metric (263 vs 240 of 356 held-out training thefts) and on test (20.3 vs 19.2 nested CV, 23 vs 21 deployed, 0.33 vs 0.50 Normal FA/h). Live run matches offline. |
 | Scene alarm re-alerts every 30 s | User choice (1 Dec): about half the repeat alerts of 10 s for 2 fewer detected thefts (21 vs 23 of 52). |
 | Item detector: fine-tuned yolo11m, not YOLO-World | YOLO-World was chosen first but was not feasible on VIRAT (6.5% item recall, 7% precision, a false alert). Fine-tuning yolo11m on VIRAT boxes gave 35% recall and 67% precision with no false alerts. |
 | DIVA items = `Prop` and `Push_Pulled_Object` | Those are the object types involved in PickUp, SetDown and Object_Transfer. `Other` is a catch-all and can be added with `--item-types`. |

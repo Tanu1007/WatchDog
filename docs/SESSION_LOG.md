@@ -260,3 +260,12 @@ Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled 
 - Full numbers: `docs\logs\exp_summary_rounds1_2.json` (copy of `C:\watchdog-data\runs\exp\summary.json`). Models: `C:\watchdog-data\runs\exp\<experiment>\`.
 - Undo: revert this docs commit; no code, data or default model was changed.
 - 04:06: checked the step 17 write-up against the raw reports; every number matches. The hourly task `watchdog-improvement-plan-resume` is disabled now that the plan is finished. The default-model decision is still open.
+
+### 18. Person zoom-ins become the default model (user decision, 2 Dec ≈04:20)
+- **Live checks:** `watchdog video --anomaly C:\watchdog-data\runs\exp\person\ensemble_realert30` matches offline exactly.
+  - Robbery048: one alert at 21.0 s, evidence clip ready.
+  - Burglary021: alerts at 31.0 s and 42.0 s.
+  - Speed: about 38 s of processing for a 47 s clip on the laptop GPU, including YOLO11m tracking and the person detector.
+- **Default updated:** README (path and numbers), SETUP (extract → plan → live command), the WORKLOG decision table, and issue 001.
+- **New default:** `C:\watchdog-data\runs\exp\person\ensemble_realert30`. Policy: threshold 0.891, persistence 2 s, reset 5 s, smoothing 3 s, re-alert 30 s. Live use needs `yolo11n.pt` in the working folder; Ultralytics downloads it if missing.
+- **Rollback:** point `--anomaly` back at `C:\watchdog-data\runs\anomaly_n800\ensemble_realert30`, or revert this commit. Nothing on disk was removed.

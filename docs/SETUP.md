@@ -256,7 +256,12 @@ python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_c
     --fix realert_s=30 --output "$DATA\runs\anomaly_n800\tuning_realert30" --ensemble-dir "$DATA\runs\anomaly_n800\ensemble_realert30"
 
 # Live / recorded video with both alarms (an ensemble folder works anywhere a run folder does)
-watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\anomaly_n800\ensemble_realert30"
+# Default model (1 Dec): global CLIP + person-crop features. Extract person crops first:
+python scripts\extract_ucf_features.py --data $DATA --kind person --detector "$DATA\weights\yolo11n.pt" `
+    --output "$DATA\features\ucf_person_b16"
+# then run the whole plan (folds, calibration, inner models, timing, evaluation) resumably:
+python scripts\run_improvement_plan.py --data $DATA
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp\person\ensemble_realert30"
 ```
 
 ## 11. Git
