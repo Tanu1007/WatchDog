@@ -204,3 +204,19 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 - The 61 s memory variant restarted at fold 0. Fold 0 finished at 22:02, so the JSON path fix is confirmed.
 - The hourly task `watchdog-improvement-plan-resume` is re-enabled. Its prompt now leaves a job with `"state": "paused"` alone.
 - Expected order, all automatic: mem61 → mem125 → choose memory length (training-only metric) → person-crop experiment → motion extraction → motion and person+motion experiments → summary. Estimated total: about 6–7 h.
+
+### 16c. Round 1a result: longer memory does not help (finished ≈23:43)
+
+| Memory | Held-out training thefts alerted (selection metric) | Thefts, nested CV (of 52) | Normal FA per 6 h (CV) | Deployed thefts | Deployed Normal FA |
+| --- | --- | --- | --- | --- | --- |
+| **13 s (current)** | **240/356** | **19.2 ± 1.5** | 3.1 | **21** | 3 |
+| 61 s | 234/356 | 17.6 ± 1.2 | 4.2 | 20 | 3 |
+| 125 s | 222/356 | 17.7 ± 1.0 | 4.2 | 18 | 2 |
+
+- The training-only metric picked 13 s; the test numbers point the same way.
+- Longer context adds noise rather than signal at this data size, so the person and motion experiments use 13 s memory.
+- Person-crop features finished (`FEATURES_OK`).
+- At 01:09:
+  - the person-crop experiment was on its last inner model
+  - motion extraction was at 840 of 1,350 videos (46× real time)
+- Note: `status.json` shows a stale `paused_note` key, re-written from the job's in-memory copy. It is harmless: the auto-resume check only reads `state`, which is `running`.
