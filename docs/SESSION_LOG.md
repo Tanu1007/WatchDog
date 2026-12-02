@@ -18,6 +18,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | Re-alert 30 s (deployed) | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
 | Round 1+2 code | `296d36a` | Longer memory, person-crop and motion features, resumable plan (results pending) |
 | **Person crops default (current)** | `421a6c4` | 20.3/52 (CV), 23/52 deployed, 0.33 Normal FA/h; model `runs\exp\person\ensemble_realert30` |
+| Round 3 code | `58b1c3f` | Spike path, balanced sampling, top-k, per-source norm (results pending) |
 | Round 1+2 results (docs) | `1ffb757` | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
 
 ---
@@ -282,3 +283,22 @@ Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled 
   - Missed shoplifting windows are very short: 2–15 s, 12 of 19 are ≤ 7 s.
   - People were detected in almost all of them (only 1 Shoplifting and 1 Burglary window had nearly no people).
   - Shoplifting has only 29 training videos, against 145 Robbery, 95 Stealing and 87 Burglary.
+
+### 19. Round 3: shoplifting and short thefts (user go-ahead, started 04:15)
+- **Changes (commit `58b1c3f`, all tests pass):**
+  1. **Category-balanced theft sampling** (`--balance-categories`): Shoplifting has only 29 training videos.
+  2. **Sharper MIL focus** (`--topk-fraction 0.03125`): missed shoplifting acts are mostly ≤ 7 s.
+  3. **Spike alarm path** (`AlarmPolicy.spike_threshold`; searched with `tune_scene_alarm.py --spike`): one raw second far above the threshold alerts at once. Its threshold is tied to the main threshold and calibrated with it on training Normal video only. Aimed at short acts and the burglary near-misses.
+  4. **Motion retried with a LayerNorm per feature source** (`--per-source-norm`), so the S3D vectors (norm ≈ 15) no longer drown out CLIP.
+- **Experiments** (in `C:\watchdog-data\runs\exp3\`; `person_spike` reuses the current default's models):
+  - `person_spike`
+  - `bal`
+  - `topk32`
+  - `bal_topk32`
+  - `pm_norm`: motion, with the best sampling/top-k setting by training-only metric
+- **Protocol:** unchanged (folds, pooled calibration ≤ 0.5 FA/h, inner models, re-alert 30 s, nested CV, end-to-end evaluation; models chosen by training data only).
+- **Start script:** `C:\watchdog-data\start_round3.ps1`. Status: `runs\exp3\status.json`; log: `runs\exp3\plan.log`.
+- **Hourly task** `watchdog-improvement-plan-resume` re-enabled and retitled "WatchDog: resume scene-alarm round 3". It follows the same rules as before: restart unless paused, and write up the results as step 20 without changing the default model.
+- **Resume by hand:** `powershell -NoProfile -ExecutionPolicy Bypass -File C:\watchdog-data\start_round3.ps1`.
+- **Estimated time:** about 2–3 h.
+- Note: the first launch used a start script with wrong log paths, so its console output went to `runs\exp\plan_stdout.log`. The script is fixed; the job itself was unaffected.
