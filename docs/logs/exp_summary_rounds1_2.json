@@ -1,0 +1,185 @@
+[
+ {
+  "experiment": "mem13",
+  "features": [
+   "ucf_clip_b16"
+  ],
+  "dilations": [
+   "1",
+   "2"
+  ],
+  "train_heldout_theft_recall": 0.6742,
+  "cv_windows_mean_sd": [
+   19.2,
+   1.47
+  ],
+  "cv_normal_false_alerts_6h": 3.1,
+  "cv_theft_video_stray": 44.5,
+  "deployed_windows": 21,
+  "deployed_normal_false_alerts": 3,
+  "deployed_normal_fa_per_hour": 0.499,
+  "deployed_theft_video_stray": 45,
+  "deployed_by_category": {
+   "Stealing": "5/7",
+   "Shoplifting": "5/25",
+   "Robbery": "2/5",
+   "Burglary": "9/15"
+  },
+  "second_auc": 0.9139,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\mem13\\ensemble_realert30"
+ },
+ {
+  "experiment": "mem61",
+  "features": [
+   "ucf_clip_b16"
+  ],
+  "dilations": [
+   "1",
+   "2",
+   "4",
+   "8"
+  ],
+  "train_heldout_theft_recall": 0.6573,
+  "cv_windows_mean_sd": [
+   17.6,
+   1.2
+  ],
+  "cv_normal_false_alerts_6h": 4.2,
+  "cv_theft_video_stray": 40.4,
+  "deployed_windows": 20,
+  "deployed_normal_false_alerts": 3,
+  "deployed_normal_fa_per_hour": 0.499,
+  "deployed_theft_video_stray": 44,
+  "deployed_by_category": {
+   "Stealing": "5/7",
+   "Shoplifting": "6/25",
+   "Robbery": "2/5",
+   "Burglary": "7/15"
+  },
+  "second_auc": 0.9131,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\mem61\\ensemble_realert30"
+ },
+ {
+  "experiment": "mem125",
+  "features": [
+   "ucf_clip_b16"
+  ],
+  "dilations": [
+   "1",
+   "2",
+   "4",
+   "8",
+   "16"
+  ],
+  "train_heldout_theft_recall": 0.6236,
+  "cv_windows_mean_sd": [
+   17.7,
+   1.0
+  ],
+  "cv_normal_false_alerts_6h": 4.2,
+  "cv_theft_video_stray": 40.9,
+  "deployed_windows": 18,
+  "deployed_normal_false_alerts": 2,
+  "deployed_normal_fa_per_hour": 0.333,
+  "deployed_theft_video_stray": 44,
+  "deployed_by_category": {
+   "Stealing": "5/7",
+   "Shoplifting": "4/25",
+   "Robbery": "2/5",
+   "Burglary": "7/15"
+  },
+  "second_auc": 0.9191,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\mem125\\ensemble_realert30"
+ },
+ {
+  "experiment": "person",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_person_b16"
+  ],
+  "dilations": [
+   "1",
+   "2"
+  ],
+  "train_heldout_theft_recall": 0.7388,
+  "cv_windows_mean_sd": [
+   20.3,
+   1.1
+  ],
+  "cv_normal_false_alerts_6h": 0.7,
+  "cv_theft_video_stray": 40.4,
+  "deployed_windows": 23,
+  "deployed_normal_false_alerts": 2,
+  "deployed_normal_fa_per_hour": 0.333,
+  "deployed_theft_video_stray": 38,
+  "deployed_by_category": {
+   "Stealing": "6/7",
+   "Shoplifting": "6/25",
+   "Robbery": "3/5",
+   "Burglary": "8/15"
+  },
+  "second_auc": 0.911,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\person\\ensemble_realert30"
+ },
+ {
+  "experiment": "motion",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_motion_s3d"
+  ],
+  "dilations": [
+   "1",
+   "2"
+  ],
+  "train_heldout_theft_recall": 0.4298,
+  "cv_windows_mean_sd": [
+   8.8,
+   0.6
+  ],
+  "cv_normal_false_alerts_6h": 0,
+  "cv_theft_video_stray": 24.4,
+  "deployed_windows": 10,
+  "deployed_normal_false_alerts": 0,
+  "deployed_normal_fa_per_hour": 0.0,
+  "deployed_theft_video_stray": 23,
+  "deployed_by_category": {
+   "Stealing": "2/7",
+   "Shoplifting": "2/25",
+   "Robbery": "1/5",
+   "Burglary": "5/15"
+  },
+  "second_auc": 0.9036,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\motion\\ensemble_realert30"
+ },
+ {
+  "experiment": "person_motion",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_person_b16",
+   "ucf_motion_s3d"
+  ],
+  "dilations": [
+   "1",
+   "2"
+  ],
+  "train_heldout_theft_recall": 0.441,
+  "cv_windows_mean_sd": [
+   9.9,
+   0.7
+  ],
+  "cv_normal_false_alerts_6h": 2,
+  "cv_theft_video_stray": 28.1,
+  "deployed_windows": 11,
+  "deployed_normal_false_alerts": 2,
+  "deployed_normal_fa_per_hour": 0.333,
+  "deployed_theft_video_stray": 25,
+  "deployed_by_category": {
+   "Stealing": "2/7",
+   "Shoplifting": "3/25",
+   "Robbery": "1/5",
+   "Burglary": "5/15"
+  },
+  "second_auc": 0.9078,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\person_motion\\ensemble_realert30"
+ }
+]

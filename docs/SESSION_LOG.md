@@ -17,6 +17,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | 800 Normal videos | `71c9b03` | Ensemble 21.9/52 (CV), 23/52 deployed, 0.17–0.37 Normal FA/h (models in `runs\anomaly_n800`) |
 | Re-alert 30 s (deployed) | `5ce834e` | Ensemble 19.2/52 (CV), 21/52 deployed, 0.499 Normal FA/h; model `runs\anomaly_n800\ensemble_realert30` |
 | Round 1+2 code | `296d36a` | Longer memory, person-crop and motion features, resumable plan (results pending) |
+| Round 1+2 results (docs) | COMMIT_PENDING | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
 
 ---
 
@@ -236,3 +237,25 @@ A running, step-by-step record of everything done in the Claude Code sessions on
   - fewer stray alerts
 - **Motion features, as configured, hurt badly.** A likely cause is scale: the S3D vectors are 1,024-D and unnormalized (norm ≈ 15), while the CLIP features are unit length, so they dominate the small scorer. This is a reasonable next fix (normalize or reduce them), not yet tried.
 - The person+motion experiment is running (started 01:56); the final summary follows.
+
+### 17. Results of rounds 1 and 2 (plan finished 2026-12-02 03:13; written up 03:23 by the scheduled task)
+
+Round 1a memory choice (training-only metric): `mem13`. Test split: 52 labelled theft windows, 150 Normal videos (6.0 h).
+
+| Experiment | Features | Memory (dilations) | Held-out training theft recall (selection metric) | Thefts, nested CV (of 52) | Normal FA per 6 h (CV) | Deployed thefts (of 52) | Deployed Normal FA/h | Stray alerts in theft videos | Stealing / Shoplifting / Robbery / Burglary (deployed) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| mem13 (deployed baseline) | ucf_clip_b16 | 13 s (1,2) | 0.674 (240/356) | 19.2 ± 1.47 | 3.1 | 21 | 0.499 | 45 | 5/7 · 5/25 · 2/5 · 9/15 |
+| mem61 | ucf_clip_b16 | 61 s (1,2,4,8) | 0.657 (234/356) | 17.6 ± 1.2 | 4.2 | 20 | 0.499 | 44 | 5/7 · 6/25 · 2/5 · 7/15 |
+| mem125 | ucf_clip_b16 | 125 s (1,2,4,8,16) | 0.624 (222/356) | 17.7 ± 1.0 | 4.2 | 18 | 0.333 | 44 | 5/7 · 4/25 · 2/5 · 7/15 |
+| **person** | **ucf_clip_b16 + ucf_person_b16** | **13 s (1,2)** | **0.739 (263/356)** | **20.3 ± 1.1** | **0.7** | **23** | **0.333** | **38** | **6/7 · 6/25 · 3/5 · 8/15** |
+| motion | ucf_clip_b16 + ucf_motion_s3d | 13 s (1,2) | 0.430 (153/356) | 8.8 ± 0.6 | 0 | 10 | 0.000 | 23 | 2/7 · 2/25 · 1/5 · 5/15 |
+| person_motion | ucf_clip_b16 + ucf_person_b16 + ucf_motion_s3d | 13 s (1,2) | 0.441 (157/356) | 9.9 ± 0.7 | 2 | 11 | 0.333 | 25 | 2/7 · 3/25 · 1/5 · 5/15 |
+
+- **Recommended by the training-only metric (held-out training theft recall): `person`** (global CLIP + person crops, 13 s memory). Ensemble: `C:\watchdog-data\runs\exp\person\ensemble_realert30`.
+- Compared with the deployed baseline `mem13` (19.2 CV, 21/52 deployed, 0.499 FA/h): 20.3 ± 1.1 thefts in nested CV (+1.1), 23/52 deployed (+2), Normal false alerts 0.7 per 6 h in CV (≈0.12/h) and 0.333/h deployed. That is **within the 0.5/h target**, with margin (the baseline sat right at it). Stray alerts in theft videos fall 45 → 38.
+- Per category it gains on Stealing (5→6/7), Shoplifting (5→6/25) and Robbery (2→3/5) and loses one Burglary (9→8/15). Shoplifting is still the weak spot.
+- Longer memory (61 s, 125 s) did not help; adding S3D motion features as configured roughly halved detection (likely a scale mismatch: unnormalized 1,024-D S3D vs unit-length CLIP). Person+motion inherits the motion problem.
+- Per-second AUROC barely moves across variants (0.904–0.919); the gains are at the alarm level.
+- **The default model has NOT been changed.** The README still points to `runs\anomaly_n800\ensemble_realert30`. Switching to `C:\watchdog-data\runs\exp\person\ensemble_realert30` is the user's decision.
+- Full numbers: `docs\logs\exp_summary_rounds1_2.json` (copy of `C:\watchdog-data\runs\exp\summary.json`). Models: `C:\watchdog-data\runs\exp\<experiment>\`.
+- Undo: revert this docs commit; no code, data or default model was changed.
