@@ -189,6 +189,7 @@ def main():
         for name, extra in options.items():
             report = experiment(plan, name, plan.root / name, base, extra)
             row = plan3.row(name, plan.root / name, base, extra, report)
+            row["train_options"] = [Path(x).name if isinstance(x, Path) else x for x in extra]
             row["train_recall_by_category"] = category_recall(plan.root / name)
             rows.append(row)
             (plan.root / "summary.json").write_text(json.dumps(rows, indent=1) + "\n")
