@@ -33,6 +33,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -79,9 +80,22 @@ def main():
     try:
         if not checkpoint(plan, "download"):
             plan.mark("stage_download", "running")
-            plan.run("download", ["scripts/download_drive_files.py", "--listing", raw / "embedded_listing.json",
-                                  "--groups", "training_anomaly", "test_anomaly", "--output", raw / "videos"],
-                     "download.log")
+            # Google Drive refuses popular public files for a while ("cannot retrieve the public
+            # link"); each pass resumes, so wait and retry instead of failing the whole job.
+            for attempt in range(1, 25):
+                try:
+                    plan.run(f"download pass {attempt}",
+                             ["scripts/download_drive_files.py", "--listing", raw / "embedded_listing.json",
+                              "--groups", "training_anomaly", "test_anomaly", "--output", raw / "videos"],
+                             "download.log")
+                    break
+                except RuntimeError:
+                    have = len(list((raw / "videos").rglob("*.mp4")))
+                    plan.mark("stage_download", f"waiting for Drive quota ({have}/486 videos)")
+                    plan.log(f"download pass {attempt}: {have}/486 videos; retrying in 20 min")
+                    time.sleep(20 * 60)
+            else:
+                raise RuntimeError("download incomplete after 24 passes")
             finish(plan, "download")
         if not checkpoint(plan, "prepare"):
             plan.mark("stage_prepare", "running")
