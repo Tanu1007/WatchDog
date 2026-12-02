@@ -49,8 +49,14 @@ GRID = {
     "clear_s": [1.0, 2.0, 5.0],
     "smoothing_s": [1.0, 3.0],
     "realert_s": [0.0, 10.0, 30.0],
+    # spike path: spike threshold = 1 - (1 - threshold) * ratio (0 = off); --spike adds 0.5, 0.25
+    "spike_ratio": [0.0],
 }
-BASELINE = {"persistence_s": 2.0, "clear_s": 5.0, "smoothing_s": 3.0, "realert_s": 0.0}
+BASELINE = {"persistence_s": 2.0, "clear_s": 5.0, "smoothing_s": 3.0, "realert_s": 0.0, "spike_ratio": 0.0}
+
+
+def spike_for(threshold, ratio):
+    return round(1 - (1 - threshold) * ratio, 6) if ratio > 0 else 0.0
 
 
 def load_oof(paths):
@@ -64,15 +70,17 @@ def load_oof(paths):
     return {clip: (label, np.mean(arrays, axis=0)) for clip, (label, arrays) in out.items()}
 
 
-def calibrate(normal_scores, policy, target):
-    """Lowest threshold, scanning down from the top, with FA/h <= target."""
+def calibrate(normal_scores, policy, target, ratio=0.0):
+    """Lowest threshold, scanning down from the top, with FA/h <= target.
+    With a spike ratio the spike threshold moves with the threshold (spike_for)."""
     hours = sum(len(s) for s in normal_scores) / 3600
     smoothed = [anomaly.smooth(s, policy.smoothing_s) for s in normal_scores]
     ungated = replace(policy, require_person=False)
     chosen, rate = None, None
     for threshold in THRESHOLDS:
-        p = replace(ungated, threshold=threshold)
-        alerts = sum(len(anomaly.fast_alert_times(s, None, p)) for s in smoothed)
+        p = replace(ungated, threshold=threshold, spike_threshold=spike_for(threshold, ratio))
+        alerts = sum(len(anomaly.fast_alert_times(sm, None, p, raw=raw))
+                     for sm, raw in zip(smoothed, normal_scores))
         if alerts / hours > target:
             break
         chosen, rate = threshold, alerts / hours
@@ -89,7 +97,7 @@ def clip_results(policy, test, scores, tolerance):
         key = (clip, policy.smoothing_s)
         if key not in cache:
             cache[key] = anomaly.smooth(scores[clip], policy.smoothing_s)
-        times = anomaly.fast_alert_times(cache[key], info["present"], policy)
+        times = anomaly.fast_alert_times(cache[key], info["present"], policy, raw=scores[clip])
         events, false_times = evaluation.score_alerts(times, info["windows"], tolerance)
         results[clip] = (
             sum(e["detected"] for e in events), len(events), len(false_times),
@@ -138,7 +146,10 @@ def main():
         "--fix", nargs="+", default=[], metavar="NAME=VALUE",
         help="pin grid settings, e.g. realert_s=30 (an operator choice); the rest are searched",
     )
+    parser.add_argument("--spike", action="store_true", help="also search the spike path (ratios 0.5, 0.25)")
     args = parser.parse_args()
+    if args.spike:
+        GRID["spike_ratio"] = [0.0, 0.5, 0.25]
     for item in args.fix:
         name, value = item.split("=", 1)
         if name not in GRID:
@@ -195,9 +206,11 @@ def main():
     table = {}  # (mode, index) -> {"policy", "train_fa", "results": [per-variant clip results]}
     for mode, score_sets in variants.items():
         for index, params in enumerate(candidates):
-            policy = anomaly.AlarmPolicy(threshold=0.5, require_person=True, **params)
-            threshold, rate = calibrate(normals[mode], policy, args.target_fa_per_hour)
-            policy = replace(policy, threshold=threshold)
+            settings = dict(params)
+            ratio = settings.pop("spike_ratio", 0.0)
+            policy = anomaly.AlarmPolicy(threshold=0.5, require_person=True, **settings)
+            threshold, rate = calibrate(normals[mode], policy, args.target_fa_per_hour, ratio)
+            policy = replace(policy, threshold=threshold, spike_threshold=spike_for(threshold, ratio))
             table[(mode, index)] = {
                 "policy": policy,
                 "train_fa_per_hour": round(rate, 3),

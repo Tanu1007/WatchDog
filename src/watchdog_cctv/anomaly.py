@@ -184,7 +184,7 @@ def feature_specs(dirs):
     return specs
 
 
-def build_model(dim=512, hidden=128, kernel=5, dropout=0.3, dilations=(1, 2)):
+def build_model(dim=512, hidden=128, kernel=5, dropout=0.3, dilations=(1, 2), groups=None):
     torch = _torch()
     nn = torch.nn
 
@@ -194,10 +194,20 @@ def build_model(dim=512, hidden=128, kernel=5, dropout=0.3, dilations=(1, 2)):
         def __init__(self):
             super().__init__()
             self.config = {"dim": dim, "hidden": hidden, "kernel": kernel, "dropout": dropout,
-                           "dilations": list(dilations)}
-            self.inp = nn.Sequential(
-                nn.LayerNorm(dim), nn.Dropout(dropout), nn.Linear(dim, hidden), nn.GELU()
-            )
+                           "dilations": list(dilations), "groups": list(groups) if groups else None}
+            # groups: sizes of the concatenated feature sources (e.g. 512 CLIP, 513 person,
+            # 1024 motion). Each gets its own LayerNorm so no source drowns the others.
+            if groups:
+                if sum(groups) != dim:
+                    raise ValueError(f"groups {groups} do not add up to dim {dim}")
+                self.norms = nn.ModuleList(nn.LayerNorm(g) for g in groups)
+                self.groups = list(groups)
+                self.inp = nn.Sequential(nn.Dropout(dropout), nn.Linear(dim, hidden), nn.GELU())
+            else:
+                self.norms = None
+                self.inp = nn.Sequential(
+                    nn.LayerNorm(dim), nn.Dropout(dropout), nn.Linear(dim, hidden), nn.GELU()
+                )
             # More dilations = longer causal memory: (1, 2) sees 13 s, (1, 2, 4, 8) 61 s.
             self.convs = nn.ModuleList(
                 nn.Conv1d(hidden, hidden, kernel, dilation=d) for d in dilations
@@ -211,6 +221,8 @@ def build_model(dim=512, hidden=128, kernel=5, dropout=0.3, dilations=(1, 2)):
             return 1 + sum(self.pads)
 
         def forward(self, x):
+            if self.norms is not None:
+                x = torch.cat([n(part) for n, part in zip(self.norms, x.split(self.groups, dim=-1))], dim=-1)
             h = self.inp(x).transpose(1, 2)  # [B, H, T]
             for conv, pad in zip(self.convs, self.pads):
                 h = h + torch.nn.functional.gelu(conv(torch.nn.functional.pad(h, (pad, 0))))
@@ -292,6 +304,7 @@ class AlarmPolicy:
     smoothing_s: float = 3.0
     require_person: bool = True
     realert_s: float = 0.0  # > 0: alert again every realert_s while one episode stays high
+    spike_threshold: float = 0.0  # > 0: a single raw (unsmoothed) second at or above it alerts at once
 
     def __post_init__(self):
         if not 0 < self.threshold < 1:
@@ -303,6 +316,8 @@ class AlarmPolicy:
             raise ValueError("smoothing_s must be at least 1 (one snippet)")
         if self.realert_s < 0:
             raise ValueError("realert_s must be >= 0 (0 disables re-alerting)")
+        if not 0 <= self.spike_threshold < 1:
+            raise ValueError("spike_threshold must be in [0, 1) (0 disables the spike path)")
 
     @classmethod
     def from_dict(cls, payload):
@@ -338,14 +353,16 @@ class SceneAlarm:
         self.smoothed = score if self.smoothed is None else self.alpha * score + (1 - self.alpha) * self.smoothed
         people = people or {}
         present = bool(people) or not p.require_person
-        if self.smoothed >= p.threshold and present:
+        # Fast path for short, sharp events: one raw second at or above spike_threshold.
+        spike = p.spike_threshold > 0 and score >= p.spike_threshold and present
+        if (self.smoothed >= p.threshold and present) or spike:
             self.below_since = None
             if self.above_since is None:
                 self.above_since = timestamp
                 self.people = {}
             for track_id, count in people.items():
                 self.people[track_id] = self.people.get(track_id, 0) + count
-            fire = self.armed and timestamp - self.above_since + 1e-9 >= p.persistence_s
+            fire = self.armed and (spike or timestamp - self.above_since + 1e-9 >= p.persistence_s)
             fire = fire or (
                 not self.armed
                 and p.realert_s > 0
@@ -391,18 +408,29 @@ def smooth(scores, smoothing_s):
     return out
 
 
-def fast_alert_times(smoothed, present, policy):
+def fast_alert_times(smoothed, present, policy, raw=None):
     """Decision times of SceneAlarm alerts, from pre-smoothed scores.
 
     smoothed: smooth(scores, policy.smoothing_s); present: bool per second (or
     None = always). Equivalent to run_scene_alarm, but loops over above-
     threshold runs instead of seconds, so threshold sweeps are cheap.
+    raw: the unsmoothed scores, needed when policy.spike_threshold > 0.
     """
     import numpy as np
 
+    gate = present if (present is not None and policy.require_person) else None
     above = smoothed >= policy.threshold
-    if present is not None and policy.require_person:
-        above &= present
+    spikes = None
+    if policy.spike_threshold > 0:
+        if raw is None:
+            raise ValueError("spike_threshold needs the raw scores")
+        spikes = np.asarray(raw) >= policy.spike_threshold
+        if gate is not None:
+            spikes &= gate
+    if gate is not None:
+        above &= gate
+    if spikes is not None:
+        above |= spikes
     if not above.any():
         return []
     edges = np.diff(np.concatenate(([0], above.astype(np.int8), [0])))
@@ -416,8 +444,12 @@ def fast_alert_times(smoothed, present, policy):
     for start, end in zip(starts, ends):
         if previous_end is not None and (start - previous_end - 2) + 1e-9 >= policy.clear_s:
             armed = True
-        if armed and start + first <= end:
-            index = start + first
+        index = start + first
+        if spikes is not None:
+            hits = np.flatnonzero(spikes[start:end + 1])
+            if len(hits):
+                index = min(index, start + int(hits[0]))
+        if armed and index <= end:
             armed = False
             times.append(index + 1.0)
             while every and index + every <= end:

@@ -156,6 +156,12 @@ def main():
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--features", type=Path, nargs="+", required=True,
                         help="one or more feature folders (e.g. global CLIP, person crops, motion)")
+    parser.add_argument("--balance-categories", action="store_true",
+                        help="sample theft videos category-uniformly (helps rare Shoplifting)")
+    parser.add_argument("--topk-fraction", type=float, default=1 / 16,
+                        help="MIL: share of each video's seconds treated as its most suspicious")
+    parser.add_argument("--per-source-norm", action="store_true",
+                        help="separate LayerNorm per feature folder (fixes scale mismatch, e.g. S3D)")
     parser.add_argument("--dilations", type=int, nargs="+", default=[1, 2],
                         help="causal conv dilations; 1 2 = 13 s memory, 1 2 4 8 = 61 s")
     parser.add_argument("--output", type=Path, required=True)
@@ -212,8 +218,14 @@ def main():
         flush=True,
     )
     dim = videos[0]["features"].shape[1]
+    groups = None
+    if args.per_source_norm:
+        groups = [anomaly.load_features([d], videos[0]["clip_id"]).shape[1] for d in args.features]
     model = anomaly.build_model(dim=dim, hidden=args.hidden, dropout=args.dropout,
-                                dilations=tuple(args.dilations)).to(args.device)
+                                dilations=tuple(args.dilations), groups=groups).to(args.device)
+    by_category = {}
+    for v in positives:
+        by_category.setdefault(v["category"], []).append(v)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     steps_per_epoch = math.ceil(max(len(positives), len(negatives)) / (args.batch // 2))
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs * steps_per_epoch)
@@ -232,12 +244,18 @@ def main():
         losses = []
         half = args.batch // 2
         for step in range(steps_per_epoch):
-            chosen = [pos[(step * half + i) % len(pos)] for i in range(half)]
+            if args.balance_categories:
+                # each theft slot picks a category uniformly, then a video from it, so the
+                # 29 Shoplifting videos are seen as often as the 145 Robbery ones
+                cats = sorted(by_category)
+                chosen = [rng.choice(by_category[rng.choice(cats)]) for _ in range(half)]
+            else:
+                chosen = [pos[(step * half + i) % len(pos)] for i in range(half)]
             chosen += [neg[(step * half + i) % len(neg)] for i in range(half)]
             x, mask, labels = make_batch(chosen, args.max_seconds, rng, args.device)
             if args.noise > 0:
                 x = x + args.noise * torch.randn_like(x)
-            loss = anomaly.mil_loss(model(x), mask, labels)
+            loss = anomaly.mil_loss(model(x), mask, labels, fraction=args.topk_fraction)
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

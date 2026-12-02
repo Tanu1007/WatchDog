@@ -78,13 +78,22 @@ class SceneAlarmTest(unittest.TestCase):
                 smoothing_s=rng.choice([1.0, 3.0, 5.0]),
                 require_person=rng.random() < 0.7,
                 realert_s=rng.choice([0.0, 0.0, 3.0, 10.0]),
+                spike_threshold=rng.choice([0.0, 0.0, 0.8, 0.95]),
             )
             people = [{1: 1} if p else {} for p in present]
             slow = [a.decision_timestamp for a in anomaly.run_scene_alarm(scores, policy, people)]
             fast = anomaly.fast_alert_times(
-                anomaly.smooth(scores, policy.smoothing_s), np.array(present), policy
+                anomaly.smooth(scores, policy.smoothing_s), np.array(present), policy, raw=np.array(scores)
             )
             self.assertEqual(slow, fast, f"trial {trial}: {policy}")
+
+    def test_spike_alerts_on_a_short_sharp_event(self):
+        slow = anomaly.AlarmPolicy(0.5, 2.0, 3.0, 3.0, require_person=False)
+        fast = anomaly.AlarmPolicy(0.5, 2.0, 3.0, 3.0, require_person=False, spike_threshold=0.9)
+        scores = [0.1] * 5 + [0.95] * 2 + [0.1] * 5  # a 2 s act
+        self.assertEqual(anomaly.run_scene_alarm(scores, slow), [])
+        alerts = anomaly.run_scene_alarm(scores, fast)
+        self.assertEqual([a.decision_timestamp for a in alerts], [6.0])
 
     def test_policy_validation(self):
         with self.assertRaises(ValueError):
@@ -119,6 +128,18 @@ class ModelTest(unittest.TestCase):
             full = model(x)
             prefix = model(x[:, :25])
         self.assertTrue(torch.allclose(full[:, :25], prefix, atol=1e-5))
+
+    def test_per_source_norm_ignores_source_scale(self):
+        """With groups, scaling one feature source (e.g. S3D, norm ~15) changes nothing."""
+        torch.manual_seed(0)
+        model = anomaly.build_model(dim=12, hidden=8, groups=[4, 8]).eval()
+        x = torch.randn(1, 20, 12)
+        scaled = x.clone()
+        scaled[..., 4:] *= 15.0
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(model(x), model(scaled), atol=1e-4))
+        with self.assertRaises(ValueError):
+            anomaly.build_model(dim=12, groups=[4, 4])
 
     def test_topk_mean_respects_mask(self):
         values = torch.tensor([[1.0, 5.0, 3.0, 100.0]])
