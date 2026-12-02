@@ -68,8 +68,8 @@ def finish(plan, key):
     plan.mark(f"stage_{key}", "done")
 
 
-def experiment(plan, name, runs, features, train_extra):
-    report = plan.data / "eval" / f"exp4_{name}_both.json"
+def experiment(plan, name, runs, features, train_extra, prefix="exp4"):
+    report = plan.data / "eval" / f"{prefix}_{name}_both.json"
     if report.exists():
         return report
     plan.mark(f"exp_{name}", "running")
