@@ -38,13 +38,16 @@ import torch
 from watchdog_cctv import anomaly
 
 
-def load_split(data, features, categories):
+def load_split(data, features, categories, manifest=None, dataset="ucf_crime", exclude=()):
     """features: list of feature folders, concatenated per second (anomaly.load_features).
-    Arrays stay float16 in memory (converted per batch) so combined features fit in RAM."""
-    with (data / "splits.csv").open(encoding="utf-8") as source:
+    Arrays stay float16 in memory (converted per batch) so combined features fit in RAM.
+    manifest/dataset select an external clip list (same columns as splits.csv);
+    clip ids in `exclude` are skipped (e.g. near-duplicates of UCF test video)."""
+    with (manifest or data / "splits.csv").open(encoding="utf-8") as source:
         rows = [
             r for r in csv.DictReader(source)
-            if r["dataset"] == "ucf_crime" and r["split"] == "train" and r["category"] in categories
+            if r["dataset"] == dataset and r["split"] == "train" and r["category"] in categories
+            and r["clip_id"] not in exclude
             and all((d / f"{r['clip_id']}.npy").exists() for d in features)
         ]
     videos = []
@@ -53,6 +56,7 @@ def load_split(data, features, categories):
         videos.append({
             "clip_id": r["clip_id"],
             "category": r["category"],
+            "dataset": dataset,
             "label": 0.0 if r["category"] == "Normal" else 1.0,
             "features": array,
         })
@@ -162,6 +166,12 @@ def main():
                         help="MIL: share of each video's seconds treated as its most suspicious")
     parser.add_argument("--per-source-norm", action="store_true",
                         help="separate LayerNorm per feature folder (fixes scale mismatch, e.g. S3D)")
+    parser.add_argument("--extra-train", type=Path, nargs="+", default=[],
+                        help="external clip manifests (scripts/prepare_extra_videos.py) added to the "
+                             "training side of every fold only; UCF folds, held-out videos and "
+                             "calibration are unchanged")
+    parser.add_argument("--extra-exclude", type=Path,
+                        help="JSON list of external clip ids to leave out (UCF test overlap check)")
     parser.add_argument("--dilations", type=int, nargs="+", default=[1, 2],
                         help="causal conv dilations; 1 2 = 13 s memory, 1 2 4 8 = 61 s")
     parser.add_argument("--output", type=Path, required=True)
@@ -210,11 +220,20 @@ def main():
         _, dropped = hold_out(videos, args.folds, args.exclude_fold)
         dropped_ids = {v["clip_id"] for v in dropped}
         train = [v for v in train if v["clip_id"] not in dropped_ids]
+    extra = []
+    exclude = set(json.loads(args.extra_exclude.read_text())) if args.extra_exclude else set()
+    for manifest in args.extra_train:
+        with manifest.open(encoding="utf-8") as source:
+            names = sorted({r["dataset"] for r in csv.DictReader(source)})
+        for name in names:
+            extra += load_split(args.data, args.features, args.categories, manifest, name, exclude)
+    train += extra
     positives = [v for v in train if v["label"] == 1]
     negatives = [v for v in train if v["label"] == 0]
     print(
         f"train {len(positives)} theft / {len(negatives)} normal; "
-        f"held out {sum(v['label'] == 1 for v in val)} / {sum(v['label'] == 0 for v in val)}",
+        f"held out {sum(v['label'] == 1 for v in val)} / {sum(v['label'] == 0 for v in val)}; "
+        f"extra {sum(v['label'] == 1 for v in extra)} theft / {sum(v['label'] == 0 for v in extra)} normal",
         flush=True,
     )
     dim = videos[0]["features"].shape[1]
@@ -303,7 +322,9 @@ def main():
     chosen_row = next(c for c in curve if c["threshold"] == threshold)
     report = {
         "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
-        "train_videos": {"theft": len(positives), "normal": len(negatives)},
+        "train_videos": {"theft": len(positives), "normal": len(negatives),
+                         "extra_theft": sum(v["label"] == 1 for v in extra),
+                         "extra_normal": sum(v["label"] == 0 for v in extra)},
         "held_out_videos": [v["clip_id"] for v in val],
         "held_out_normal_hours": round(hours, 3),
         "best_epoch": best_epoch,

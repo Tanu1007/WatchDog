@@ -43,13 +43,17 @@ def main():
     parser.add_argument("--kind", choices=("clip", *feature_module.KINDS), default="clip")
     parser.add_argument("--detector", default="yolo11n.pt", help="person detector for --kind person")
     parser.add_argument("--limit", type=int, help="only the first N clips (smoke tests)")
+    parser.add_argument("--manifest", type=Path,
+                        help="clip list with splits.csv columns (default <data>/splits.csv), "
+                             "e.g. an external set from scripts/prepare_extra_videos.py")
+    parser.add_argument("--dataset", default="ucf_crime", help="dataset column value to select")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
-    with (args.data / "splits.csv").open(encoding="utf-8") as source:
+    with (args.manifest or args.data / "splits.csv").open(encoding="utf-8") as source:
         rows = [
             r for r in csv.DictReader(source)
-            if r["dataset"] == "ucf_crime" and r["video_path"]
+            if r["dataset"] == args.dataset and r["video_path"]
             and r["split"] in args.splits and r["category"] in args.categories
         ]
     todo = [r for r in rows if not (args.output / f"{r['clip_id']}.npy").exists()]
