@@ -20,7 +20,7 @@ A running, step-by-step record of everything done in the Claude Code sessions on
 | **Person crops default (current)** | `421a6c4` | 20.3/52 (CV), 23/52 deployed, 0.33 Normal FA/h; model `runs\exp\person\ensemble_realert30` |
 | Round 3 code | `58b1c3f` | Spike path, balanced sampling, top-k, per-source norm (results pending) |
 | Round 1+2 results (docs) | `1ffb757` | Person crops recommended: 20.3/52 (CV), 23/52 deployed, 0.333 Normal FA/h; default model unchanged |
-| Round 3 results (docs) | `COMMIT_PENDING` | Nothing beat person crops; spike path never chosen; Shoplifting ≤ 6/25; default model unchanged |
+| Round 3 results (docs) | `cbe3829` | Nothing beat person crops; spike path never chosen; Shoplifting ≤ 6/25; default model unchanged |
 
 ---
 
