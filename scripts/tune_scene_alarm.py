@@ -147,7 +147,9 @@ def main():
         help="pin grid settings, e.g. realert_s=30 (an operator choice); the rest are searched",
     )
     parser.add_argument("--spike", action="store_true", help="also search the spike path (ratios 0.5, 0.25)")
+    parser.add_argument("--clips", type=Path, help="JSON list: only these test clips (e.g. the half not trained on)")
     args = parser.parse_args()
+    only = set(json.loads(args.clips.read_text())) if args.clips else None
     if args.spike:
         GRID["spike_ratio"] = [0.0, 0.5, 0.25]
     for item in args.fix:
@@ -178,7 +180,8 @@ def main():
     labels = json.loads((args.data / "annotations" / "ucf_crime_temporal.json").read_text(encoding="utf-8"))
     with (args.data / "splits.csv").open(encoding="utf-8") as source:
         rows = [r for r in csv.DictReader(source)
-                if r["dataset"] == "ucf_crime" and r["split"] == "test" and r["category"] in (*THEFT, "Normal")]
+                if r["dataset"] == "ucf_crime" and r["split"] == "test" and r["category"] in (*THEFT, "Normal")
+                and (only is None or r["clip_id"] in only)]
     scorers = [anomaly.SceneScorer(f) for f in folds]
     test, fold_scores = {}, [dict() for _ in folds]
     for row in rows:

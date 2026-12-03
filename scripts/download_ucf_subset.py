@@ -138,6 +138,8 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--only-categories", nargs="+",
+                        help="download just the videos of these category folders (e.g. Assault Fighting)")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -148,10 +150,17 @@ def main():
 
     archive = zipfile.ZipFile(RangeFile(args.url))
     sizes = {info.filename: info.file_size for info in archive.infolist()}
-    names = select(list(sizes), args.train_normal, args.seed)
+    if args.only_categories:
+        names = sorted(n for n in sizes if not n.endswith("/") and len(n.split("/")) >= 4
+                       and n.split("/")[1] == "Videos" and n.split("/")[2] in args.only_categories)
+    else:
+        names = select(list(sizes), args.train_normal, args.seed)
     total = sum(sizes[name] for name in names)
     print(f"{len(names)} files selected, {total / 1e9:.1f} GB", flush=True)
-    (args.output / "subset_files.txt").write_text("\n".join(names) + "\n")
+    if args.only_categories:
+        (args.output / "other_category_files.txt").write_text("\n".join(names) + "\n")
+    else:
+        (args.output / "subset_files.txt").write_text("\n".join(names) + "\n")
     if args.dry_run:
         return 0
 

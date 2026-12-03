@@ -85,7 +85,9 @@ def main():
     parser.add_argument("--alarms", choices=("owner", "scene", "both"), help="default: both with --anomaly, else owner")
     parser.add_argument("--threshold", type=float, help="override the scene alarm threshold")
     parser.add_argument("--no-person-gate", action="store_true", help="scene alarm without the person-present gate")
+    parser.add_argument("--clips", type=Path, help="JSON list: only these test clips")
     args = parser.parse_args()
+    only = set(json.loads(args.clips.read_text())) if args.clips else None
     rules = Rules.load(args.config)
     alarms = args.alarms or ("both" if args.anomaly else "owner")
     if alarms != "owner" and not (args.anomaly and args.features):
@@ -110,6 +112,7 @@ def main():
         rows = [
             r for r in csv.DictReader(source)
             if r["dataset"] == "ucf_crime" and r["split"] == "test" and r["category"] in args.categories
+            and (only is None or r["clip_id"] in only)
         ]
     results = []
     for row in rows:

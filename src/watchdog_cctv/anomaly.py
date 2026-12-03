@@ -62,6 +62,7 @@ class FrameEncoder:
         self.device = torch.device(device if device != "cuda" or torch.cuda.is_available() else "cpu")
         model, _, _ = open_clip.create_model_and_transforms(model_name, pretrained=pretrained)
         self.model = model.visual.to(self.device).eval()
+        self.dim = int(getattr(self.model, "output_dim", 512))
         self.half = self.device.type == "cuda"
         if self.half:
             self.model.half()
@@ -516,6 +517,12 @@ class SceneScorer:
         return np.mean([score_features(m, features, self.device) for m in self.models], axis=0)
 
 
+def _model_and_weights(name):
+    """'ViT-L-14/openai' -> ('ViT-L-14', 'openai')."""
+    model, _, weights = (name or f"{CLIP_MODEL}/{CLIP_PRETRAINED}").partition("/")
+    return model, weights or CLIP_PRETRAINED
+
+
 class StreamingScene:
     """Live scene alarm for ``watchdog video``: same features, model and policy
     as the offline path. ``observe`` takes each (Frame, BGR image) in order and
@@ -525,14 +532,24 @@ class StreamingScene:
 
     def __init__(self, run, device="cuda", camera_id="camera-1", encoder=None, extras=None):
         self.scorer = SceneScorer(run)
-        self.encoder = encoder or FrameEncoder(device)
+        self.encoder = encoder or FrameEncoder(device, *_model_and_weights(self.scorer.encoder_name))
+        own = getattr(self.encoder, "name", self.scorer.encoder_name)
+        encoders = {own: self.encoder}
+
+        def encoder_for(spec):
+            # a feature source may use a different CLIP model than the global frame (e.g. ViT-L/14 crops)
+            name = spec.get("encoder") or own
+            if name not in encoders:
+                encoders[name] = FrameEncoder(device, *_model_and_weights(name))
+            return encoders[name]
+
         # Extra feature kinds (person crops, motion) the model was trained with,
         # computed by the same featurizers as offline extraction.
         if extras is None:
             from . import features as feature_module
 
             extras = [
-                feature_module.build(spec["kind"], self.encoder, device,
+                feature_module.build(spec["kind"], encoder_for(spec), device,
                                      **{k: v for k, v in spec.items() if k not in ("kind", "encoder")})
                 for spec in self.scorer.feature_specs if spec["kind"] != "clip"
             ]

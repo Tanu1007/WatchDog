@@ -14,6 +14,11 @@ identical features up to floating-point batching noise.
 * ``motion``: S3D (Kinetics-400) clip embeddings of the last 2 s, 16 frames at
   8 fps, for actions that are movements rather than poses (grabbing, breaking
   in, fleeing). 1024-D.
+* ``track``: 10 hand-made signals from a light person + item tracker (yolo11n
+  detections at 5 fps, greedy IoU tracking): people and items in view, how
+  fast people and items move, how close a person is to an item, items that
+  vanish next to a person, people leaving at the frame edge, new people, and
+  person presence. All in [0, 1].
 """
 
 from __future__ import annotations
@@ -23,7 +28,7 @@ import threading
 
 import numpy as np
 
-KINDS = ("person", "motion")
+KINDS = ("person", "motion", "track")
 
 
 def _sampled(timestamp, state, interval):
@@ -208,6 +213,171 @@ class MotionFeaturizer:
         return out
 
 
+class TrackSignalFeaturizer:
+    """Per-second signals from detection + simple tracking (see module docstring).
+
+    Index: 0 people, 1 items, 2 max person speed, 3 mean person speed,
+    4 person-item proximity, 5 max item speed, 6 items vanishing next to a
+    person, 7 people leaving at the frame edge, 8 new people, 9 person presence.
+    Speeds are in person heights (items: item diagonals) per second.
+    """
+
+    kind = "track"
+    # COCO backpack, handbag, suitcase, bottle, cup, laptop, cell phone, book
+    ITEM_CLASSES = (24, 26, 28, 39, 41, 63, 67, 73)
+    dim = 10
+
+    def __init__(self, encoder=None, device="cuda", sample_fps=5.0, detector="yolo11n.pt", det_imgsz=640,
+                 det_conf=0.25, iou=0.2, lost_samples=2, detector_model=None):
+        self.device = device
+        self.interval = 1.0 / sample_fps
+        self.det_imgsz = det_imgsz
+        self.det_conf = det_conf
+        self.iou = iou
+        self.lost_samples = lost_samples
+        if detector_model is None:
+            from ultralytics import YOLO
+
+            detector_model = YOLO(detector)
+        self.detector = detector_model
+        self.lock = threading.Lock()
+        self.reset()
+
+    def reset(self):
+        self.state = {"next": 0.0}
+        self.pending = []  # (timestamp, bgr)
+        self.latest = -1.0
+        self.tracks = []  # {"group", "box", "missed"}
+        self.previous_t = None
+        self.stats = {}
+
+    def spec(self):
+        return {"kind": self.kind, "sample_fps": 1.0 / self.interval, "det_imgsz": self.det_imgsz,
+                "det_conf": self.det_conf, "iou": self.iou, "lost_samples": self.lost_samples}
+
+    def push(self, timestamp, bgr):
+        self.latest = max(self.latest, timestamp)
+        if _sampled(timestamp, self.state, self.interval):
+            self.pending.append((timestamp, bgr))
+
+    def _detect(self, images):
+        out = []
+        for i in range(0, len(images), 64):
+            with self.lock:
+                results = self.detector.predict(images[i:i + 64], imgsz=self.det_imgsz, conf=self.det_conf,
+                                                classes=[0, *self.ITEM_CLASSES], verbose=False,
+                                                device=0 if str(self.device).startswith("cuda") else "cpu")
+            for result in results:
+                if result.boxes is None or len(result.boxes) == 0:
+                    out.append((np.zeros((0, 4)), np.zeros(0, dtype=int)))
+                else:
+                    out.append((result.boxes.xyxy.cpu().numpy(), result.boxes.cls.cpu().numpy().astype(int)))
+        return out
+
+    def _step(self, timestamp, shape, boxes, classes):
+        """Update the tracker with one sampled frame and add to that second's statistics."""
+        h, w = shape[:2]
+        second = int(timestamp + 1e-9)
+        s = self.stats.setdefault(second, {"frames": 0, "people": 0, "items": 0, "present": 0, "pspeed": [],
+                                           "ispeed": [], "prox": 0.0, "vanish": 0, "exits": 0, "entries": 0})
+        dt = None if self.previous_t is None else max(timestamp - self.previous_t, 1e-3)
+        detections = [("person" if c == 0 else "item", b) for b, c in zip(boxes, classes)]
+        pairs = []
+        for ti, track in enumerate(self.tracks):
+            for di, (group, box) in enumerate(detections):
+                if group == track["group"]:
+                    overlap = _iou(track["box"], box)
+                    if overlap >= self.iou:
+                        pairs.append((overlap, ti, di))
+        matched, used = set(), set()
+        for _, ti, di in sorted(pairs, reverse=True):  # greedy, best overlaps first
+            if ti in matched or di in used:
+                continue
+            matched.add(ti)
+            used.add(di)
+            track, box = self.tracks[ti], detections[di][1]
+            if dt is not None:
+                (ax, ay), (bx, by) = _center(track["box"]), _center(box)
+                distance = math.hypot(bx - ax, by - ay)
+                old = track["box"]
+                if track["group"] == "person":
+                    s["pspeed"].append(distance / max(old[3] - old[1], 1.0) / dt)
+                else:
+                    s["ispeed"].append(distance / max(math.hypot(old[2] - old[0], old[3] - old[1]), 1.0) / dt)
+            track["box"], track["missed"] = box, 0
+        people_now = [b for g, b in detections if g == "person"]
+        items_now = [b for g, b in detections if g == "item"]
+        survivors = []
+        for ti, track in enumerate(self.tracks):
+            if ti in matched:
+                survivors.append(track)
+                continue
+            track["missed"] += 1
+            if track["missed"] < self.lost_samples:
+                survivors.append(track)
+                continue
+            x1, y1, x2, y2 = track["box"]
+            if track["group"] == "person":
+                if x1 < 0.05 * w or x2 > 0.95 * w or y1 < 0.05 * h or y2 > 0.95 * h:
+                    s["exits"] += 1
+            elif any(_near(track["box"], p) < 1.0 for p in people_now):
+                s["vanish"] += 1
+        for di, (group, box) in enumerate(detections):
+            if di not in used:
+                survivors.append({"group": group, "box": box, "missed": 0})
+                if group == "person" and self.previous_t is not None:
+                    s["entries"] += 1
+        self.tracks = survivors
+        s["frames"] += 1
+        s["people"] += min(len(people_now), 3)
+        s["items"] += min(len(items_now), 3)
+        s["present"] += bool(people_now)
+        for p in people_now:
+            for item in items_now:
+                s["prox"] = max(s["prox"], 1.0 / (1.0 + _near(item, p)))
+        self.previous_t = timestamp
+
+    def flush(self, final=False):
+        """Features for every complete second: [(second, vector)]."""
+        limit = math.inf if final else int(self.latest)  # seconds < limit are complete
+        ready = [(t, f) for t, f in self.pending if int(t + 1e-9) < limit]
+        self.pending = [(t, f) for t, f in self.pending if int(t + 1e-9) >= limit]
+        if ready:
+            for (timestamp, frame), (boxes, classes) in zip(ready, self._detect([f for _, f in ready])):
+                self._step(timestamp, frame.shape, boxes, classes)
+        out = []
+        for second in sorted(k for k in self.stats if k < limit):
+            s = self.stats.pop(second)
+            n = max(s["frames"], 1)
+            ps, its = s["pspeed"], s["ispeed"]
+            out.append((second, np.array([
+                s["people"] / n / 3, s["items"] / n / 3,
+                min(max(ps, default=0.0), 2.0) / 2, min(float(np.mean(ps)) if ps else 0.0, 2.0) / 2,
+                s["prox"], min(max(its, default=0.0), 2.0) / 2,
+                min(s["vanish"], 2) / 2, min(s["exits"], 2) / 2, min(s["entries"], 2) / 2,
+                s["present"] / n,
+            ], dtype=np.float32)))
+        return out
+
+
+def _center(box):
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+def _iou(a, b):
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def _near(item, person):
+    """Centre distance from an item to a person, in person heights."""
+    (ax, ay), (bx, by) = _center(item), _center(person)
+    return math.hypot(ax - bx, ay - by) / max(person[3] - person[1], 1.0)
+
+
 def encoder_dim(encoder):
     return getattr(encoder, "dim", 512)
 
@@ -217,6 +387,8 @@ def build(kind, encoder=None, device="cuda", **kwargs):
         return PersonCropFeaturizer(encoder, device, **kwargs)
     if kind == "motion":
         return MotionFeaturizer(device, **kwargs)
+    if kind == "track":
+        return TrackSignalFeaturizer(encoder, device, **kwargs)
     raise ValueError(f"unknown feature kind {kind!r}; choose from {KINDS}")
 
 

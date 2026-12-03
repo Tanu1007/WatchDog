@@ -77,5 +77,54 @@ class ExtraDataTest(unittest.TestCase):
             ("zen_normal_1", 0.0), ("zen_shoplifting_0", 1.0)]
 
 
+class RoundSixTest(unittest.TestCase):
+    def test_early_warning_counts_alerts_before_window(self):
+        early = _module("early_warning")
+        report = {"tolerance_seconds": 2.0, "per_clip": [
+            {"group": "theft", "category": "Shoplifting", "alert_times": [10.0, 50.0, 200.0],
+             "false_alert_times": [10.0, 50.0, 200.0],
+             "events": [{"start": 60.0, "end": 80.0, "detected": False}]},
+            {"group": "normal", "category": "Normal", "alert_times": [5.0], "false_alert_times": [5.0], "events": []},
+        ]}
+        out = early.early_summary(report, lead=30)
+        assert (out["windows_standard"], out["windows_early"]) == (0, 1)  # 50 s is within 30 s of 60 s
+        assert (out["stray_standard"], out["stray_early"]) == (3, 2)
+
+    def test_track_signals_follow_a_moving_person_and_vanishing_item(self):
+        import sys
+        sys.path.insert(0, str(REPO / "src"))
+        from watchdog_cctv import features
+
+        class FakeBoxes:
+            def __init__(self, xyxy, cls):
+                import torch
+                self.xyxy, self.cls = torch.tensor(xyxy, dtype=torch.float32), torch.tensor(cls)
+
+            def __len__(self):
+                return len(self.xyxy)
+
+        class FakeDetector:
+            def predict(self, images, **kwargs):
+                out = []
+                for image in images:
+                    t = int(image[0, 0, 0])  # frame index encoded in the pixel
+                    boxes, cls = [[100 + 10 * t, 50, 140 + 10 * t, 150]], [0]
+                    if t < 5:
+                        boxes.append([150 + 10 * t, 100, 160 + 10 * t, 110])
+                        cls.append(26)
+                    out.append(type("R", (), {"boxes": FakeBoxes(boxes, cls)})())
+                return out
+
+        f = features.build("track", None, "cpu", detector_model=FakeDetector(), det_imgsz=320)
+        for i in range(15):  # 3 s at 5 fps
+            f.push(i / 5, np.full((240, 320, 3), i, dtype=np.uint8))
+        rows = dict(f.flush(final=True))
+        assert sorted(rows) == [0, 1, 2] and rows[0].shape == (10,)
+        assert rows[0][0] > 0.3 and rows[0][9] == 1.0  # one person, always present
+        assert 0.0 < rows[1][2] < 1.0  # moving at 0.5 person heights/s -> 0.25
+        assert rows[0][4] > 0.0  # item next to the person
+        assert rows[1][6] > 0.0  # the item vanishes next to the person in second 1
+
+
 if __name__ == "__main__":
     unittest.main()

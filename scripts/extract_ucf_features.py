@@ -47,6 +47,8 @@ def main():
                         help="clip list with splits.csv columns (default <data>/splits.csv), "
                              "e.g. an external set from scripts/prepare_extra_videos.py")
     parser.add_argument("--dataset", default="ucf_crime", help="dataset column value to select")
+    parser.add_argument("--clip-model", default="ViT-B-16", help="open_clip model for --kind clip/person, e.g. ViT-L-14")
+    parser.add_argument("--pretrained", default="openai")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -60,13 +62,14 @@ def main():
     print(f"{len(rows)} clips selected, {len(rows) - len(todo)} already done", flush=True)
     if args.limit:
         todo = todo[: args.limit]
-    encoder = FrameEncoder(args.device) if args.kind in ("clip", "person") else None
+    encoder = FrameEncoder(args.device, args.clip_model, args.pretrained) if args.kind in ("clip", "person") else None
     local = __import__("threading").local()
 
     def featurizer():
         # one featurizer per worker thread (they hold per-video state); models are shared
         if not hasattr(local, "f"):
-            kwargs = {"detector_model": shared["detector"]} if args.kind == "person" else {"model": shared["motion"]}
+            kwargs = ({"detector_model": shared["detector"]} if args.kind in ("person", "track")
+                      else {"model": shared["motion"]})
             local.f = feature_module.build(args.kind, encoder, args.device, **kwargs)
         return local.f
 
@@ -77,6 +80,11 @@ def main():
         shared["detector"] = YOLO(args.detector)
         spec = feature_module.build(args.kind, encoder, args.device, detector_model=shared["detector"]).spec()
         spec["encoder"] = encoder.name
+    elif args.kind == "track":
+        from ultralytics import YOLO
+
+        shared["detector"] = YOLO(args.detector)
+        spec = feature_module.build(args.kind, None, args.device, detector_model=shared["detector"]).spec()
     elif args.kind == "motion":
         from torchvision.models.video import S3D_Weights, s3d
 

@@ -63,6 +63,27 @@ def load_split(data, features, categories, manifest=None, dataset="ucf_crime", e
     return videos
 
 
+def load_frame_labelled(data, features, clip_ids, categories):
+    """UCF test videos with per-second labels from the temporal annotation (idea 10).
+
+    Each second is 1 inside a labelled anomaly window, else 0. Only the clips
+    listed are loaded; the caller evaluates on the other test videos."""
+    labels = json.loads((data / "annotations" / "ucf_crime_temporal.json").read_text(encoding="utf-8"))
+    wanted = set(clip_ids)
+    with (data / "splits.csv").open(encoding="utf-8") as source:
+        rows = [r for r in csv.DictReader(source)
+                if r["dataset"] == "ucf_crime" and r["split"] == "test" and r["clip_id"] in wanted
+                and r["category"] in categories]
+    videos = []
+    for r in rows:
+        array = anomaly.load_features(features, r["clip_id"])
+        windows = [(w["start_timestamp"], w["end_timestamp"]) for w in labels[r["clip_id"]]["anomaly_windows"]]
+        seconds = np.array([any(a <= s + 0.5 <= b for a, b in windows) for s in range(len(array))], dtype=np.float32)
+        videos.append({"clip_id": r["clip_id"], "category": r["category"], "dataset": "ucf_test_frames",
+                       "label": float(seconds.any()), "features": array, "second_labels": seconds})
+    return videos
+
+
 def hold_out(videos, folds, fold, split_seed=0):
     """Stratified k-fold split of whole videos: fold `fold` is held out.
 
@@ -79,22 +100,33 @@ def hold_out(videos, folds, fold, split_seed=0):
     return train, val
 
 
-def make_batch(videos, max_seconds, rng, device):
-    arrays = []
+def make_batch(videos, max_seconds, rng, device, frames=False):
+    """frames=True also returns per-second labels and a mask of seconds that have them."""
+    arrays, seconds = [], []
     for v in videos:
-        x = v["features"]
+        x, y = v["features"], v.get("second_labels")
         if len(x) > max_seconds:
             start = rng.randrange(len(x) - max_seconds + 1)
             x = x[start:start + max_seconds]
+            y = y[start:start + max_seconds] if y is not None else None
         arrays.append(x)
+        seconds.append(y)
     length = max(len(x) for x in arrays)
     batch = np.zeros((len(arrays), length, arrays[0].shape[1]), dtype=np.float32)
     mask = np.zeros((len(arrays), length), dtype=bool)
+    frame_labels = np.zeros((len(arrays), length), dtype=np.float32)
+    frame_mask = np.zeros((len(arrays), length), dtype=bool)
     for i, x in enumerate(arrays):
         batch[i, :len(x)] = x
         mask[i, :len(x)] = True
+        if seconds[i] is not None:
+            frame_labels[i, :len(x)] = seconds[i]
+            frame_mask[i, :len(x)] = True
     labels = torch.tensor([v["label"] for v in videos], device=device)
-    return torch.from_numpy(batch).to(device), torch.from_numpy(mask).to(device), labels
+    out = (torch.from_numpy(batch).to(device), torch.from_numpy(mask).to(device), labels)
+    if frames:
+        out += (torch.from_numpy(frame_labels).to(device), torch.from_numpy(frame_mask).to(device))
+    return out
 
 
 def smoothed_max(scores, smoothing_s):
@@ -172,6 +204,13 @@ def main():
                              "calibration are unchanged")
     parser.add_argument("--extra-exclude", type=Path,
                         help="JSON list of external clip ids to leave out (UCF test overlap check)")
+    parser.add_argument("--extra-negative", type=Path, nargs="+", default=[],
+                        help="clip manifests whose videos are all trained as non-theft (label 0), e.g. "
+                             "UCF-Crime's other crime categories; training side only, like --extra-train")
+    parser.add_argument("--frame-clips", type=Path,
+                        help="JSON list of UCF *test* clip ids trained with per-second labels (idea 10); "
+                             "evaluate only on the other test videos")
+    parser.add_argument("--frame-weight", type=float, default=1.0, help="weight of the per-second loss")
     parser.add_argument("--dilations", type=int, nargs="+", default=[1, 2],
                         help="causal conv dilations; 1 2 = 13 s memory, 1 2 4 8 = 61 s")
     parser.add_argument("--output", type=Path, required=True)
@@ -227,6 +266,19 @@ def main():
             names = sorted({r["dataset"] for r in csv.DictReader(source)})
         for name in names:
             extra += load_split(args.data, args.features, args.categories, manifest, name, exclude)
+    for manifest in args.extra_negative:
+        with manifest.open(encoding="utf-8") as source:
+            listing = list(csv.DictReader(source))
+        for name in sorted({r["dataset"] for r in listing}):
+            others = load_split(args.data, args.features, sorted({r["category"] for r in listing}), manifest, name)
+            for v in others:
+                v["label"] = 0.0
+            extra += others
+    frame_videos = []
+    if args.frame_clips:
+        frame_videos = load_frame_labelled(args.data, args.features, json.loads(args.frame_clips.read_text()),
+                                           args.categories)
+        extra += frame_videos
     train += extra
     positives = [v for v in train if v["label"] == 1]
     negatives = [v for v in train if v["label"] == 0]
@@ -271,10 +323,15 @@ def main():
             else:
                 chosen = [pos[(step * half + i) % len(pos)] for i in range(half)]
             chosen += [neg[(step * half + i) % len(neg)] for i in range(half)]
-            x, mask, labels = make_batch(chosen, args.max_seconds, rng, args.device)
+            x, mask, labels, frame_labels, frame_mask = make_batch(chosen, args.max_seconds, rng, args.device,
+                                                                   frames=True)
             if args.noise > 0:
                 x = x + args.noise * torch.randn_like(x)
-            loss = anomaly.mil_loss(model(x), mask, labels, fraction=args.topk_fraction)
+            logits = model(x)
+            loss = anomaly.mil_loss(logits, mask, labels, fraction=args.topk_fraction)
+            if frame_mask.any():
+                loss = loss + args.frame_weight * torch.nn.functional.binary_cross_entropy_with_logits(
+                    logits[frame_mask], frame_labels[frame_mask])
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -324,7 +381,8 @@ def main():
         "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
         "train_videos": {"theft": len(positives), "normal": len(negatives),
                          "extra_theft": sum(v["label"] == 1 for v in extra),
-                         "extra_normal": sum(v["label"] == 0 for v in extra)},
+                         "extra_normal": sum(v["label"] == 0 for v in extra),
+                         "frame_labelled": len(frame_videos)},
         "held_out_videos": [v["clip_id"] for v in val],
         "held_out_normal_hours": round(hours, 3),
         "best_epoch": best_epoch,
