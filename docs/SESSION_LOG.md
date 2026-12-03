@@ -352,3 +352,23 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - Code: commits `444fa03` (prepare, overlap check, `--extra-train`, resumable `run_shoplift_plan.py`), `4f06283` (summary fix). Resume: `C:\watchdog-data\start_shoplift.ps1`; Windows logon task `WatchDog-resume-round4`.
 - Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp4`, the `zen_*` files in the feature folders and `C:\watchdog-data\raw\zenodo_shoplifting*`. No default model change to undo.
 - **Decision (2026-12-02):** after round 4 the user chose to keep the current person-crop model as the default (`C:\watchdog-data\runs\exp\person\ensemble_realert30`); `ext_bal` is not used.
+
+## Step 23 - Round 5: CamNuvem robbery footage (finished 2026-12-03 02:02)
+
+- **Data:** CamNuvem (Sensors 2022, doi 10.3390/s222410016): all 486 robbery videos (training 437 + test 49) from the authors' public Google Drive, real CCTV at about 320x240 / 30 fps. Only the robbery videos are used, because CamNuvem's normal videos are copied from UCF-Crime. Normalized with `scripts/prepare_extra_videos.py` (480 readable, unique clips), saved under `C:\watchdog-data\raw\camnuvem_norm`.
+- **Leak check:** 10 of the 480 clips reach CLIP cosine >= 0.95 against a UCF test second (top 0.999), so CamNuvem does contain UCF footage; those 10 are excluded. 470 clips are used. Median best cosine 0.913.
+- **Protocol:** same as round 4. The clips are only added to the training side of every fold; UCF folds, calibration (<= 0.5 FA/h on UCF training Normal video), timing search and the UCF test are unchanged.
+
+| Variant | Training thefts alerted | Training Shoplifting | Nested CV windows | CV Normal FA / 6 h | Deployed windows | Normal FA/h | Stray alerts | Deployed Stealing · Shoplifting · Robbery · Burglary |
+|---|---|---|---|---|---|---|---|---|
+| current default (person) | 263/356 (0.739) | 13/29 | 20.2 ± 0.98 | 0.6 | 23/52 | 0.333 | 38 | 6/7 · 6/25 · 3/5 · 8/15 |
+| cn (+ CamNuvem robbery) | 166/356 (0.466) | 10/29 | 8.8 ± 0.75 | 0 | 11/52 | 0 | 20 | 3/7 · 3/25 · 1/5 · 4/15 |
+| cn_bal (+ CamNuvem, category-balanced) | 219/356 (0.615) | 13/29 | 14.2 ± 1.72 | 0 | 16/52 | 0 | 26 | 4/7 · 6/25 · 2/5 · 4/15 |
+| cn_zen_bal (+ CamNuvem + Zenodo, balanced) | 220/356 (0.618) | 13/29 | 7.9 ± 0.70 | 0 | 10/52 | 0 | 23 | 4/7 · 2/25 · 1/5 · 3/15 |
+
+- **Training-only rule picks the current default.** Every CamNuvem variant is worse on training held-out recall (166–220 vs 263 of 356) and on the UCF test (10–16 vs 23 of 52 windows).
+- **Why:** 470 extra robbery videos give the model many easy, high-scoring positives, so UCF Normal video also scores higher and the calibrated threshold rises from 0.89 to 0.995+. False alerts drop to 0, but recall collapses. Shoplifting is at best unchanged (6/25 for cn_bal).
+- **The default model has NOT been changed** (`C:\watchdog-data\runs\exp\person\ensemble_realert30`).
+- Full numbers: `docs\logs\exp5_summary_round5.json`. Run log and checkpoints: `C:\watchdog-data\runs\exp5`.
+- Code: commits `74eddd7` (Drive downloader, resumable `run_camnuvem_plan.py`), `0e980c5` (download retry). Resume script `C:\watchdog-data\start_camnuvem.ps1`; the hourly Claude task is disabled now that the round is done.
+- Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp5`, the `cn_*` files in the feature folders and `C:\watchdog-data\raw\camnuvem*`. No default model change to undo.
