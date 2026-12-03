@@ -79,6 +79,20 @@ def extract(plan, folder, manifest=None, dataset="ucf_crime", categories=(*THEFT
     finish(plan, key)
 
 
+PARALLEL = 3  # small models: several train side by side on the one GPU (same seeds, same results)
+
+
+def run_parallel(plan, jobs):
+    """jobs: [(label, args, log)]; runs up to PARALLEL at once; raises if any failed."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(PARALLEL) as pool:
+        futures = [pool.submit(plan.run, *job) for job in jobs]
+    errors = [f.exception() for f in futures if f.exception() is not None]
+    if errors:
+        raise RuntimeError(f"{len(errors)} training job(s) failed: {errors[0]}")
+
+
 def experiment(plan, name, features, options, clips=None):
     """Folds -> calibration -> inner models -> timing search -> test; skipped parts already done."""
     runs = plan.root / name
@@ -87,19 +101,18 @@ def experiment(plan, name, features, options, clips=None):
         return runs, report
     plan.mark(f"exp_{name}", "running")
     common = ["--data", plan.data, "--features", *features, "--dilations", "1", "2", *options]
-    for k in range(FOLDS):
-        if not (runs / f"fold{k}" / "held_out_scores.npz").exists():
-            plan.run(f"{name} fold{k}", ["scripts/train_anomaly.py", *common, "--output", runs / f"fold{k}",
-                                         "--fold", k], f"{name}_train.log")
+    run_parallel(plan, [(f"{name} fold{k}", ["scripts/train_anomaly.py", *common, "--output", runs / f"fold{k}",
+                                             "--fold", k], f"{name}_fold{k}.log")
+                        for k in range(FOLDS) if not (runs / f"fold{k}" / "held_out_scores.npz").exists()])
     if not (runs / "calibration.json").exists():
         plan.run(f"{name} calibrate", ["scripts/calibrate_anomaly.py", "--runs",
                                        *[runs / f"fold{k}" for k in range(FOLDS)]], f"{name}_train.log")
-    for k in range(FOLDS):
-        for j in range(FOLDS):
-            if k != j and not (runs / "inner" / f"k{k}_x{j}" / "held_out_scores.npz").exists():
-                plan.run(f"{name} inner k{k} x{j}", ["scripts/train_anomaly.py", *common,
+    run_parallel(plan, [(f"{name} inner k{k} x{j}", ["scripts/train_anomaly.py", *common,
                                                      "--output", runs / "inner" / f"k{k}_x{j}", "--fold", k,
-                                                     "--exclude-fold", j, "--seed", 10 * k + j], f"{name}_inner.log")
+                                                     "--exclude-fold", j, "--seed", 10 * k + j],
+                         f"{name}_inner_k{k}x{j}.log")
+                        for k in range(FOLDS) for j in range(FOLDS)
+                        if k != j and not (runs / "inner" / f"k{k}_x{j}" / "held_out_scores.npz").exists()])
     only = ["--clips", clips] if clips else []
     if not (runs / "tuning_spike" / "tuning.json").exists():
         plan.run(f"{name} tune", ["scripts/tune_scene_alarm.py", "--data", plan.data, "--features", *features,
@@ -308,21 +321,47 @@ def main():
                     f"alerts are unchanged. Reported for every model from here on.")
             best = choose(plan, 3, "early-warning score", best, [], note)
 
+        # tracking features (idea 7) are extracted in the background while idea 6 trains
+        track_thread = None
+        if not checkpoint(plan, "feat_ucf_track_ucf_crime"):
+            import threading
+
+            def track_features():
+                try:
+                    extract(plan, "ucf_track")
+                except Exception as error:  # idea 7 extracts again (resumes) and reports a real failure
+                    plan.log(f"background track features stopped: {error}")
+
+            track_thread = threading.Thread(target=track_features, daemon=True)
+
         # idea 6: ViT-L/14
         if not checkpoint(plan, "idea6"):
             tried = []
             swap = {"ucf_clip_b16": "ucf_clip_l14"}
+            note = ""
             for name, mapping in (("l14_frame", swap), ("l14_frame_person", {**swap, "ucf_person_b16": "ucf_person_l14"})):
                 features = [feats / mapping.get(Path(f).name, Path(f).name) for f in best["features"]]
+                if name == "l14_frame_person" and not (key(tried[0]) > key(best)):
+                    # speed-up agreed with the user: person crops with ViT-L/14 (the longest
+                    # extraction) only when ViT-L/14 on the whole frame wins on training data
+                    note = ("l14_frame_person was skipped: ViT-L/14 on the whole frame did not beat the carried-in "
+                            "model on training data, so the ViT-L/14 person crops (about 5 h) were not extracted.")
+                    plan.mark("skip_person_l14", True)
+                    plan.log("skip l14_frame_person (whole-frame ViT-L/14 did not win on training data)")
+                    break
                 for f in features:
                     extract(plan, f.name)
+                if track_thread is not None and not track_thread.is_alive() and not track_thread.ident:
+                    track_thread.start()
                 runs, report = experiment(plan, name, features, best["options"])
                 tried.append(candidate(name, runs, features, best["options"],
                                        make_row(name, runs, features, best["options"], report)))
-            best = choose(plan, 6, "bigger CLIP (ViT-L/14)", best, tried)
+            best = choose(plan, 6, "bigger CLIP (ViT-L/14)", best, tried, note)
 
         # idea 7: tracking signals
         if not checkpoint(plan, "idea7"):
+            if track_thread is not None and track_thread.ident:
+                track_thread.join()
             extract(plan, "ucf_track")
             features = [*[Path(f) for f in best["features"]], feats / "ucf_track"]
             tried = []
