@@ -1,0 +1,346 @@
+[
+ {
+  "baseline": "docs\\logs\\ucf_v2_scene_fold0.json",
+  "other": "docs\\logs\\ucf_v2_scene_fold1.json",
+  "early_warning_seconds": 0.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 12.0,
+     "b": 7.0,
+     "diff": -5.0,
+     "a_interval": [
+      6.7407407407407405,
+      17.333333333333332
+     ],
+     "b_interval": [
+      3.12,
+      11.0
+     ],
+     "diff_interval": [
+      -8.666666666666668,
+      -1.9259259259259256
+     ],
+     "p_b_better": 0.0
+    },
+    "normal_fa_per_hour": {
+     "a": 0.0,
+     "b": 0.0,
+     "diff": 0.0,
+     "a_interval": [
+      0.0,
+      0.0
+     ],
+     "b_interval": [
+      0.0,
+      0.0
+     ],
+     "diff_interval": [
+      0.0,
+      0.0
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 19.0,
+     "b": 14.0,
+     "diff": -5.0,
+     "a_interval": [
+      8.711066141485679,
+      31.20442932474599
+     ],
+     "b_interval": [
+      4.657170088354241,
+      25.71904248013342
+     ],
+     "diff_interval": [
+      -17.658289270984564,
+      7.023624647329903
+     ],
+     "p_b_better": 0.7565
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 5,
+   "only_b": 0,
+   "p": 0.0625
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "4/7",
+    "Shoplifting": "1/25",
+    "Robbery": "2/5",
+    "Burglary": "5/15"
+   },
+   "b": {
+    "Stealing": "2/7",
+    "Shoplifting": "0/25",
+    "Robbery": "0/5",
+    "Burglary": "5/15"
+   }
+  }
+ },
+ {
+  "baseline": "docs\\logs\\ucf_v2_scene_fold0.json",
+  "other": "docs\\logs\\ucf_v2_scene_fold2.json",
+  "early_warning_seconds": 0.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 12.0,
+     "b": 7.0,
+     "diff": -5.0,
+     "a_interval": [
+      6.7407407407407405,
+      17.333333333333332
+     ],
+     "b_interval": [
+      2.888888888888889,
+      11.673469387755102
+     ],
+     "diff_interval": [
+      -9.360000000000001,
+      -0.9629629629629632
+     ],
+     "p_b_better": 0.0053
+    },
+    "normal_fa_per_hour": {
+     "a": 0.0,
+     "b": 0.0,
+     "diff": 0.0,
+     "a_interval": [
+      0.0,
+      0.0
+     ],
+     "b_interval": [
+      0.0,
+      0.0
+     ],
+     "diff_interval": [
+      0.0,
+      0.0
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 19.0,
+     "b": 8.0,
+     "diff": -11.0,
+     "a_interval": [
+      8.711066141485679,
+      31.20442932474599
+     ],
+     "b_interval": [
+      1.3161626603380745,
+      17.582883539995137
+     ],
+     "diff_interval": [
+      -22.977890540050737,
+      0.9440304936950108
+     ],
+     "p_b_better": 0.9589
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 6,
+   "only_b": 1,
+   "p": 0.125
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "4/7",
+    "Shoplifting": "1/25",
+    "Robbery": "2/5",
+    "Burglary": "5/15"
+   },
+   "b": {
+    "Stealing": "2/7",
+    "Shoplifting": "2/25",
+    "Robbery": "0/5",
+    "Burglary": "3/15"
+   }
+  }
+ },
+ {
+  "baseline": "docs\\logs\\ucf_v2_scene_fold0.json",
+  "other": "docs\\logs\\ucf_v2_scene_fold3.json",
+  "early_warning_seconds": 0.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 12.0,
+     "b": 11.0,
+     "diff": -1.0,
+     "a_interval": [
+      6.7407407407407405,
+      17.333333333333332
+     ],
+     "b_interval": [
+      4.905660377358491,
+      17.660377358490564
+     ],
+     "diff_interval": [
+      -6.0,
+      4.0
+     ],
+     "p_b_better": 0.2678
+    },
+    "normal_fa_per_hour": {
+     "a": 0.0,
+     "b": 0.0,
+     "diff": 0.0,
+     "a_interval": [
+      0.0,
+      0.0
+     ],
+     "b_interval": [
+      0.0,
+      0.0
+     ],
+     "diff_interval": [
+      0.0,
+      0.0
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 19.0,
+     "b": 9.0,
+     "diff": -10.0,
+     "a_interval": [
+      8.711066141485679,
+      31.20442932474599
+     ],
+     "b_interval": [
+      2.7712021581520823,
+      16.498293556884473
+     ],
+     "diff_interval": [
+      -17.31119914782587,
+      -3.5493344850602684
+     ],
+     "p_b_better": 0.9999
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 4,
+   "only_b": 3,
+   "p": 1.0
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "4/7",
+    "Shoplifting": "1/25",
+    "Robbery": "2/5",
+    "Burglary": "5/15"
+   },
+   "b": {
+    "Stealing": "3/7",
+    "Shoplifting": "3/25",
+    "Robbery": "1/5",
+    "Burglary": "4/15"
+   }
+  }
+ },
+ {
+  "baseline": "docs\\logs\\ucf_v2_scene_fold0.json",
+  "other": "docs\\logs\\ucf_v2_scene_fold4.json",
+  "early_warning_seconds": 0.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 12.0,
+     "b": 13.0,
+     "diff": 1.0,
+     "a_interval": [
+      6.7407407407407405,
+      17.333333333333332
+     ],
+     "b_interval": [
+      7.428571428571428,
+      18.72
+     ],
+     "diff_interval": [
+      -2.080000000000002,
+      4.642857142857142
+     ],
+     "p_b_better": 0.6095
+    },
+    "normal_fa_per_hour": {
+     "a": 0.0,
+     "b": 0.0,
+     "diff": 0.0,
+     "a_interval": [
+      0.0,
+      0.0
+     ],
+     "b_interval": [
+      0.0,
+      0.0
+     ],
+     "diff_interval": [
+      0.0,
+      0.0
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 19.0,
+     "b": 18.0,
+     "diff": -1.0,
+     "a_interval": [
+      8.711066141485679,
+      31.20442932474599
+     ],
+     "b_interval": [
+      8.818187914962106,
+      27.62187143628833
+     ],
+     "diff_interval": [
+      -7.206904111773262,
+      5.204959407327792
+     ],
+     "p_b_better": 0.5611
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 2,
+   "only_b": 3,
+   "p": 1.0
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "4/7",
+    "Shoplifting": "1/25",
+    "Robbery": "2/5",
+    "Burglary": "5/15"
+   },
+   "b": {
+    "Stealing": "4/7",
+    "Shoplifting": "2/25",
+    "Robbery": "2/5",
+    "Burglary": "5/15"
+   }
+  }
+ }
+]

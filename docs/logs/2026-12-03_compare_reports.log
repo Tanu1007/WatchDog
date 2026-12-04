@@ -1,0 +1,111 @@
+# 2026-12-03 21:04:03 paired bootstrap (10,000 resamples) + McNemar on committed UCF reports
+
+### n240_r10 vs n800_r10, strict (±2 s)
+
+| Metric | n240_r10 | n800_r10 | Difference (95% interval) | P(n800_r10 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 14.0 [7.4, 20.8] | 23.0 [16.4, 29.9] | +9.0 [3.1, 15.3] | 1.00 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.17 [0.00, 0.63] | +0.17 [0.00, 0.63] | 0.00 |
+| Stray alerts in theft videos | 20.0 [8.5, 34.8] | 79.0 [36.2, 128.5] | +59.0 [23.6, 100.9] | 0.00 |
+| By category | Stealing 3/7 · Shoplifting 3/25 · Robbery 2/5 · Burglary 6/15 | Stealing 6/7 · Shoplifting 7/25 · Robbery 1/5 · Burglary 9/15 | | |
+
+McNemar (windows only one model catches): n240_r10 only 1, n800_r10 only 10, exact p = 0.012.
+
+### n240_r10 vs n800_r10, 30 s early warning
+
+| Metric | n240_r10 | n800_r10 | Difference (95% interval) | P(n800_r10 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 15.0 [8.5, 21.6] | 23.0 [16.4, 29.9] | +8.0 [2.9, 13.8] | 1.00 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.17 [0.00, 0.63] | +0.17 [0.00, 0.63] | 0.00 |
+| Stray alerts in theft videos | 15.0 [5.6, 26.8] | 60.0 [22.5, 104.0] | +45.0 [13.8, 83.2] | 0.00 |
+| By category | Stealing 4/7 · Shoplifting 3/25 · Robbery 2/5 · Burglary 6/15 | Stealing 6/7 · Shoplifting 7/25 · Robbery 1/5 · Burglary 9/15 | | |
+
+McNemar (windows only one model catches): n240_r10 only 1, n800_r10 only 9, exact p = 0.021.
+
+### n240_r30 vs n800_r30, strict (±2 s)
+
+| Metric | n240_r30 | n800_r30 | Difference (95% interval) | P(n800_r30 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 13.0 [7.0, 19.3] | 21.0 [14.4, 27.9] | +8.0 [3.5, 13.5] | 1.00 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.50 [0.00, 1.53] | +0.50 [0.00, 1.53] | 0.00 |
+| Stray alerts in theft videos | 14.0 [5.0, 26.5] | 45.0 [23.7, 70.0] | +31.0 [11.3, 53.2] | 0.00 |
+| By category | Stealing 4/7 · Shoplifting 2/25 · Robbery 2/5 · Burglary 5/15 | Stealing 5/7 · Shoplifting 5/25 · Robbery 2/5 · Burglary 9/15 | | |
+
+McNemar (windows only one model catches): n240_r30 only 1, n800_r30 only 9, exact p = 0.021.
+
+### n240_r30 vs n800_r30, 30 s early warning
+
+| Metric | n240_r30 | n800_r30 | Difference (95% interval) | P(n800_r30 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 15.0 [8.5, 21.6] | 25.0 [18.4, 31.6] | +10.0 [5.1, 15.7] | 1.00 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.50 [0.00, 1.53] | +0.50 [0.00, 1.53] | 0.00 |
+| Stray alerts in theft videos | 10.0 [3.3, 18.5] | 37.0 [16.7, 60.6] | +27.0 [9.4, 48.0] | 0.00 |
+| By category | Stealing 4/7 · Shoplifting 3/25 · Robbery 2/5 · Burglary 6/15 | Stealing 6/7 · Shoplifting 7/25 · Robbery 2/5 · Burglary 10/15 | | |
+
+McNemar (windows only one model catches): n240_r30 only 0, n800_r30 only 10, exact p = 0.002.
+
+### realert10 vs realert30, strict (±2 s)
+
+| Metric | realert10 | realert30 | Difference (95% interval) | P(realert30 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 23.0 [16.4, 29.9] | 21.0 [14.4, 27.9] | -2.0 [-6.5, 2.2] | 0.14 |
+| Normal false alerts / h | 0.17 [0.00, 0.63] | 0.50 [0.00, 1.53] | +0.33 [0.00, 0.98] | 0.00 |
+| Stray alerts in theft videos | 79.0 [36.2, 128.5] | 45.0 [23.7, 70.0] | -34.0 [-61.5, -9.7] | 1.00 |
+| By category | Stealing 6/7 · Shoplifting 7/25 · Robbery 1/5 · Burglary 9/15 | Stealing 5/7 · Shoplifting 5/25 · Robbery 2/5 · Burglary 9/15 | | |
+
+McNemar (windows only one model catches): realert10 only 4, realert30 only 2, exact p = 0.688.
+
+### realert10 vs realert30, 30 s early warning
+
+| Metric | realert10 | realert30 | Difference (95% interval) | P(realert30 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 23.0 [16.4, 29.9] | 25.0 [18.4, 31.6] | +2.0 [0.0, 5.0] | 0.88 |
+| Normal false alerts / h | 0.17 [0.00, 0.63] | 0.50 [0.00, 1.53] | +0.33 [0.00, 0.98] | 0.00 |
+| Stray alerts in theft videos | 60.0 [22.5, 104.0] | 37.0 [16.7, 60.6] | -23.0 [-45.6, -3.6] | 0.99 |
+| By category | Stealing 6/7 · Shoplifting 7/25 · Robbery 1/5 · Burglary 9/15 | Stealing 6/7 · Shoplifting 7/25 · Robbery 2/5 · Burglary 10/15 | | |
+
+McNemar (windows only one model catches): realert10 only 0, realert30 only 2, exact p = 0.500.
+
+### fold0 vs fold1, strict (±2 s)
+
+| Metric | fold0 | fold1 | Difference (95% interval) | P(fold1 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 12.0 [6.7, 17.3] | 7.0 [3.1, 11.0] | -5.0 [-8.7, -1.9] | 0.00 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +0.00 [0.00, 0.00] | 0.00 |
+| Stray alerts in theft videos | 19.0 [8.7, 31.2] | 14.0 [4.7, 25.7] | -5.0 [-17.7, 7.0] | 0.76 |
+| By category | Stealing 4/7 · Shoplifting 1/25 · Robbery 2/5 · Burglary 5/15 | Stealing 2/7 · Shoplifting 0/25 · Robbery 0/5 · Burglary 5/15 | | |
+
+McNemar (windows only one model catches): fold0 only 5, fold1 only 0, exact p = 0.062.
+
+### fold0 vs fold2, strict (±2 s)
+
+| Metric | fold0 | fold2 | Difference (95% interval) | P(fold2 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 12.0 [6.7, 17.3] | 7.0 [2.9, 11.7] | -5.0 [-9.4, -1.0] | 0.01 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +0.00 [0.00, 0.00] | 0.00 |
+| Stray alerts in theft videos | 19.0 [8.7, 31.2] | 8.0 [1.3, 17.6] | -11.0 [-23.0, 0.9] | 0.96 |
+| By category | Stealing 4/7 · Shoplifting 1/25 · Robbery 2/5 · Burglary 5/15 | Stealing 2/7 · Shoplifting 2/25 · Robbery 0/5 · Burglary 3/15 | | |
+
+McNemar (windows only one model catches): fold0 only 6, fold2 only 1, exact p = 0.125.
+
+### fold0 vs fold3, strict (±2 s)
+
+| Metric | fold0 | fold3 | Difference (95% interval) | P(fold3 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 12.0 [6.7, 17.3] | 11.0 [4.9, 17.7] | -1.0 [-6.0, 4.0] | 0.27 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +0.00 [0.00, 0.00] | 0.00 |
+| Stray alerts in theft videos | 19.0 [8.7, 31.2] | 9.0 [2.8, 16.5] | -10.0 [-17.3, -3.5] | 1.00 |
+| By category | Stealing 4/7 · Shoplifting 1/25 · Robbery 2/5 · Burglary 5/15 | Stealing 3/7 · Shoplifting 3/25 · Robbery 1/5 · Burglary 4/15 | | |
+
+McNemar (windows only one model catches): fold0 only 4, fold3 only 3, exact p = 1.000.
+
+### fold0 vs fold4, strict (±2 s)
+
+| Metric | fold0 | fold4 | Difference (95% interval) | P(fold4 better) |
+|---|---|---|---|---|
+| Windows detected (of 52) | 12.0 [6.7, 17.3] | 13.0 [7.4, 18.7] | +1.0 [-2.1, 4.6] | 0.61 |
+| Normal false alerts / h | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +0.00 [0.00, 0.00] | 0.00 |
+| Stray alerts in theft videos | 19.0 [8.7, 31.2] | 18.0 [8.8, 27.6] | -1.0 [-7.2, 5.2] | 0.56 |
+| By category | Stealing 4/7 · Shoplifting 1/25 · Robbery 2/5 · Burglary 5/15 | Stealing 4/7 · Shoplifting 2/25 · Robbery 2/5 · Burglary 5/15 | | |
+
+McNemar (windows only one model catches): fold0 only 2, fold4 only 3, exact p = 1.000.

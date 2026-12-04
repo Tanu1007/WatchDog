@@ -1,0 +1,174 @@
+[
+ {
+  "baseline": "docs\\logs\\ucf_v4_both_ensemble_n800.json",
+  "other": "docs\\logs\\ucf_v5_both_ensemble_n800_realert30.json",
+  "early_warning_seconds": 0.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 23.0,
+     "b": 21.0,
+     "diff": -2.0,
+     "a_interval": [
+      16.37037037037037,
+      29.85185185185185
+     ],
+     "b_interval": [
+      14.444444444444445,
+      27.925925925925927
+     ],
+     "diff_interval": [
+      -6.500000000000002,
+      2.212765957446809
+     ],
+     "p_b_better": 0.1353
+    },
+    "normal_fa_per_hour": {
+     "a": 0.16643422380779932,
+     "b": 0.4993026714233979,
+     "diff": 0.3328684476155986,
+     "a_interval": [
+      0.0,
+      0.6328940840030157
+     ],
+     "b_interval": [
+      0.0,
+      1.5271313262240023
+     ],
+     "diff_interval": [
+      0.0,
+      0.9802141949537116
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 79.0,
+     "b": 45.0,
+     "diff": -34.0,
+     "a_interval": [
+      36.21129754420875,
+      128.48408335597682
+     ],
+     "b_interval": [
+      23.689646781348856,
+      70.01644013591843
+     ],
+     "diff_interval": [
+      -61.537379339139264,
+      -9.716192758911635
+     ],
+     "p_b_better": 0.9988
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 4,
+   "only_b": 2,
+   "p": 0.6875
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "6/7",
+    "Shoplifting": "7/25",
+    "Robbery": "1/5",
+    "Burglary": "9/15"
+   },
+   "b": {
+    "Stealing": "5/7",
+    "Shoplifting": "5/25",
+    "Robbery": "2/5",
+    "Burglary": "9/15"
+   }
+  }
+ },
+ {
+  "baseline": "docs\\logs\\ucf_v4_both_ensemble_n800.json",
+  "other": "docs\\logs\\ucf_v5_both_ensemble_n800_realert30.json",
+  "early_warning_seconds": 30.0,
+  "bootstrap": {
+   "clips": 194,
+   "clips_not_in_both": [],
+   "resamples": 10000,
+   "level": 0.95,
+   "metrics": {
+    "windows": {
+     "a": 23.0,
+     "b": 25.0,
+     "diff": 2.0,
+     "a_interval": [
+      16.37037037037037,
+      29.85185185185185
+     ],
+     "b_interval": [
+      18.35294117647059,
+      31.6078431372549
+     ],
+     "diff_interval": [
+      0.0,
+      5.0000000000000036
+     ],
+     "p_b_better": 0.8847
+    },
+    "normal_fa_per_hour": {
+     "a": 0.16643422380779932,
+     "b": 0.4993026714233979,
+     "diff": 0.3328684476155986,
+     "a_interval": [
+      0.0,
+      0.6328940840030157
+     ],
+     "b_interval": [
+      0.0,
+      1.5271313262240023
+     ],
+     "diff_interval": [
+      0.0,
+      0.9802141949537116
+     ],
+     "p_b_better": 0.0
+    },
+    "stray": {
+     "a": 60.0,
+     "b": 37.0,
+     "diff": -23.0,
+     "a_interval": [
+      22.531796285200716,
+      104.01334714072028
+     ],
+     "b_interval": [
+      16.732365689253598,
+      60.57594616366191
+     ],
+     "diff_interval": [
+      -45.5804888742738,
+      -3.552658985661978
+     ],
+     "p_b_better": 0.9911
+    }
+   }
+  },
+  "mcnemar": {
+   "only_a": 0,
+   "only_b": 2,
+   "p": 0.5
+  },
+  "by_category": {
+   "a": {
+    "Stealing": "6/7",
+    "Shoplifting": "7/25",
+    "Robbery": "1/5",
+    "Burglary": "9/15"
+   },
+   "b": {
+    "Stealing": "6/7",
+    "Shoplifting": "7/25",
+    "Robbery": "2/5",
+    "Burglary": "10/15"
+   }
+  }
+ }
+]
