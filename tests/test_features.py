@@ -171,5 +171,116 @@ class MultiFeatureStreamingTest(unittest.TestCase):
             np.testing.assert_allclose(streamed, offline, atol=2e-3)
 
 
+def unit_rows(rows, dim, seed):
+    e = np.random.default_rng(seed).normal(size=(rows, dim)).astype(np.float32)
+    return e / np.linalg.norm(e, axis=1, keepdims=True)
+
+
+class TextFeatureTest(unittest.TestCase):
+    def setUp(self):
+        from watchdog_cctv import features
+
+        self.features = features
+
+    def test_softmax_and_theft_mass(self):
+        e = unit_rows(5, 8, 0)
+        x = unit_rows(4, 8, 1)
+        out = self.features.text_features(x, e, theft_prompts=2, logit_scale=100.0)
+        self.assertEqual(out.shape, (4, 6))
+        np.testing.assert_allclose(out[:, :5].sum(1), 1.0, atol=1e-5)
+        np.testing.assert_allclose(out[:, 5], out[:, :2].sum(1), atol=1e-6)
+        # the closest prompt gets the most probability
+        cos = x.astype(np.float16).astype(np.float32) @ e.T
+        np.testing.assert_array_equal(out[:, :5].argmax(1), cos.argmax(1))
+
+    def test_scale_invariant_and_uses_only_the_embedding_columns(self):
+        e = unit_rows(3, 8, 2)
+        x = unit_rows(2, 8, 3)
+        person = np.concatenate([x * 0.5, [[0.33], [0.66]]], axis=1)  # crop vector + people count
+        a = self.features.text_features(x, e, 1)
+        b = self.features.text_features(person, e, 1)
+        np.testing.assert_allclose(a, b, atol=1e-3)
+
+    def test_missing_vector_gives_zeros(self):
+        e = unit_rows(3, 8, 4)
+        x = np.zeros((2, 9), dtype=np.float32)
+        x[:, -1] = 0.5  # people count only, no crop embedding
+        np.testing.assert_array_equal(self.features.text_features(x, e, 1), np.zeros((2, 4)))
+        self.assertEqual(self.features.TextPromptFeature(
+            {"embeddings": e.tolist(), "theft_prompts": 1})(None).shape, (4,))
+
+    def test_source_index(self):
+        specs = [{"kind": "clip"}, {"kind": "person", "encoder": "ViT-B-16/openai"},
+                 {"kind": "text", "source": {"kind": "clip", "encoder": "ViT-B-16/openai"}},
+                 {"kind": "text", "source": {"kind": "person", "encoder": "ViT-B-16/openai"}},
+                 {"kind": "text", "source": {"kind": "clip", "encoder": "ViT-L-14/openai"}}]
+        self.assertEqual(self.features.source_index(specs, 2), 0)  # missing encoder = ViT-B/16
+        self.assertEqual(self.features.source_index(specs, 3), 1)
+        with self.assertRaises(ValueError):
+            self.features.source_index(specs, 4)
+
+    def test_spec_round_trip(self):
+        e = unit_rows(4, 8, 5)
+        spec = self.features.text_spec({"kind": "clip", "encoder": "ViT-L-14/openai"}, e, list("abcd"), 2, 100.0)
+        self.assertEqual(spec["source"], {"kind": "clip", "encoder": "ViT-L-14/openai"})
+        live = self.features.TextPromptFeature(spec)
+        x = unit_rows(1, 8, 6)[0]
+        np.testing.assert_allclose(live(x), self.features.text_features(x[None], e, 2)[0], atol=1e-4)
+
+
+@unittest.skipIf(torch is None, "torch/opencv not installed")
+class TextStreamingTest(unittest.TestCase):
+    def test_streaming_with_text_features_matches_offline(self):
+        from watchdog_cctv import features
+
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            video = folder / "clip.avi"
+            write_video(video)
+            make = lambda: features.PersonCropFeaturizer(FakeEncoder(), "cpu", detector_model=FakeDetector())
+            g, info = anomaly.extract_video_features(video, FakeEncoder(), sample_fps=4.0)
+            p, _ = features.extract_video(video, make())
+            fake = "Fake/none"
+            clip_spec, person_spec = {"kind": "clip", "encoder": fake}, {"kind": "person", "encoder": fake}
+            text_g = features.text_spec(clip_spec, unit_rows(5, 8, 7), list("abcde"), 2, 100.0)
+            text_p = features.text_spec(person_spec, unit_rows(4, 8, 8), list("wxyz"), 1, 100.0)
+            # offline: built from the stored float16 files, like build_text_features.py
+            tg = features.text_features(g, np.array(text_g["embeddings"]), 2, 100.0).astype(np.float16)
+            tp = features.text_features(p, np.array(text_p["embeddings"]), 1, 100.0).astype(np.float16)
+            for name, array in (("g", g), ("p", p), ("tg", tg), ("tp", tp)):
+                (folder / name).mkdir()
+                np.save(folder / name / "clip.npy", array)
+            combined = anomaly.load_features([folder / n for n in ("g", "p", "tg", "tp")], "clip")
+            self.assertEqual(combined.shape, (10, 8 + 9 + 6 + 5))
+
+            torch.manual_seed(0)
+            model = anomaly.build_model(dim=28, hidden=8)
+            run = folder / "run"
+            run.mkdir()
+            anomaly.save(run / "model.pt", model, {
+                "policy": {"threshold": 0.01, "persistence_s": 1.0, "require_person": False},
+                "sample_fps": 4.0, "encoder": fake,
+                "feature_specs": [clip_spec, person_spec, text_g, text_p],
+            })
+            offline = anomaly.SceneScorer(run).scores(combined)
+            scene = anomaly.StreamingScene(run, encoder=FakeEncoder(), extras=[make()])
+            self.assertEqual(sorted(scene.derived), [2, 3])
+            capture = cv2.VideoCapture(str(video))
+            streamed, index = [], 0
+            while True:
+                ok, image = capture.read()
+                if not ok:
+                    break
+                before = scene.second
+                scene.observe(Frame(index / info["fps"], ()), image)
+                if scene.second > before:
+                    streamed.append(scene.last_score)
+                index += 1
+            capture.release()
+            scene.finish()
+            streamed.append(scene.last_score)
+            np.testing.assert_allclose(streamed, offline, atol=2e-3)
+
+
 if __name__ == "__main__":
     unittest.main()

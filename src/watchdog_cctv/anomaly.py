@@ -543,17 +543,27 @@ class StreamingScene:
                 encoders[name] = FrameEncoder(device, *_model_and_weights(name))
             return encoders[name]
 
-        # Extra feature kinds (person crops, motion) the model was trained with,
-        # computed by the same featurizers as offline extraction.
-        if extras is None:
-            from . import features as feature_module
+        from . import features as feature_module
 
+        # Extra feature kinds (person crops, motion) the model was trained with,
+        # computed by the same featurizers as offline extraction. Derived kinds
+        # (text prompts) are computed each second from another source's vector.
+        specs = self.scorer.feature_specs
+        derived = feature_module.DERIVED_KINDS
+        framed = [i for i, spec in enumerate(specs) if spec.get("kind", "clip") not in ("clip", *derived)]
+        if extras is None:
             extras = [
-                feature_module.build(spec["kind"], encoder_for(spec), device,
-                                     **{k: v for k, v in spec.items() if k not in ("kind", "encoder")})
-                for spec in self.scorer.feature_specs if spec["kind"] != "clip"
+                feature_module.build(specs[i]["kind"], encoder_for(specs[i]), device,
+                                     **{k: v for k, v in specs[i].items() if k not in ("kind", "encoder")})
+                for i in framed
             ]
         self.extras = extras
+        self.extra_slot = dict(zip(framed, range(len(extras))))  # spec index -> extras index
+        self.derived = {
+            i: (feature_module.TextPromptFeature(spec), feature_module.source_index(specs, i))
+            for i, spec in enumerate(specs) if spec.get("kind") in derived
+        }
+        self.spec_kinds = [spec.get("kind", "clip") for spec in specs]
         self.extra_values = [dict() for _ in extras]
         self.extra_last = [None for _ in extras]
         self.alarm = SceneAlarm(self.scorer.policy, camera_id)
@@ -602,14 +612,22 @@ class StreamingScene:
             mean = self.total / self.count
             self.last_feature = mean / max(np.linalg.norm(mean), 1e-6)
         alerts = []
-        parts = [self.last_feature]
         for i, (extra, values) in enumerate(zip(self.extras, self.extra_values)):
             if self.second in values:
                 self.extra_last[i] = values.pop(self.second)
-            parts.append(self.extra_last[i] if self.extra_last[i] is not None
-                         else np.zeros(extra.dim, dtype=np.float32))
         if self.last_feature is not None:
-            vector = np.concatenate(parts) if self.extras else self.last_feature
+            parts = []
+            for i, kind in enumerate(self.spec_kinds):
+                if i in self.derived:
+                    feature, source = self.derived[i]
+                    parts.append(feature(parts[source]))
+                elif i in self.extra_slot:
+                    j = self.extra_slot[i]
+                    parts.append(self.extra_last[j] if self.extra_last[j] is not None
+                                 else np.zeros(self.extras[j].dim, dtype=np.float32))
+                else:
+                    parts.append(self.last_feature)
+            vector = np.concatenate(parts) if len(parts) > 1 else parts[0]
             self.history.append(vector.astype(np.float16).astype(np.float32))
             self.history = self.history[-self.window:]
             self.last_score = float(self.scorer.scores(np.stack(self.history))[-1])

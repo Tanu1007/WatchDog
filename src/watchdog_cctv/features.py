@@ -19,6 +19,12 @@ identical features up to floating-point batching noise.
   fast people and items move, how close a person is to an item, items that
   vanish next to a person, people leaving at the frame edge, new people, and
   person presence. All in [0, 1].
+* ``text`` (derived): how much each second looks like CLIP text prompts that
+  describe thefts and ordinary scenes. Computed from another feature source
+  (the whole-frame CLIP vector, or the person-crop CLIP vector), not from
+  frames: softmax over the prompts at CLIP's logit scale, plus the total
+  probability of the theft prompts. The prompt embeddings are stored in the
+  spec, so the live path needs no text encoder.
 """
 
 from __future__ import annotations
@@ -29,6 +35,35 @@ import threading
 import numpy as np
 
 KINDS = ("person", "motion", "track")
+DERIVED_KINDS = ("text",)
+DEFAULT_ENCODER = "ViT-B-16/openai"  # anomaly.CLIP_MODEL / CLIP_PRETRAINED
+
+# Written for low-resolution store and street CCTV (UCF-Crime). Theft prompts
+# first: the theft-probability output sums the first len(THEFT_PROMPTS).
+THEFT_PROMPTS = (
+    "a security camera image of a person shoplifting in a store",
+    "a security camera image of a person hiding merchandise under their clothes",
+    "a security camera image of a person putting store items into their bag",
+    "a security camera image of a person stealing items from a shelf",
+    "a security camera image of a burglar breaking into a house",
+    "a security camera image of a person breaking a window or forcing a door open",
+    "a security camera image of an armed robbery at a store counter",
+    "a security camera image of a person snatching a bag and running away",
+    "a security camera image of a person stealing a car or a bicycle",
+    "a security camera image of a thief taking something that is not theirs",
+)
+NORMAL_PROMPTS = (
+    "a security camera image of people shopping normally in a store",
+    "a security camera image of a customer paying at the checkout",
+    "a security camera image of people walking down a street",
+    "a security camera image of an empty room",
+    "a security camera image of an empty store aisle",
+    "a security camera image of cars driving on a road",
+    "a security camera image of people talking to each other",
+    "a security camera image of an office with people working",
+    "a security camera image of a parking lot",
+    "a security camera image of a customer entering a shop",
+)
 
 
 def _sampled(timestamp, state, interval):
@@ -376,6 +411,87 @@ def _near(item, person):
     """Centre distance from an item to a person, in person heights."""
     (ax, ay), (bx, by) = _center(item), _center(person)
     return math.hypot(ax - bx, ay - by) / max(person[3] - person[1], 1.0)
+
+
+def text_embeddings(encoder_name, prompts, device="cpu"):
+    """Unit CLIP text embeddings [K, D] and CLIP's logit scale for 'Model/weights'."""
+    import open_clip
+    import torch
+
+    model_name, _, weights = encoder_name.partition("/")
+    model, _, _ = open_clip.create_model_and_transforms(model_name, pretrained=weights or "openai")
+    model = model.to(device).eval()
+    tokenizer = open_clip.get_tokenizer(model_name)
+    with torch.inference_mode():
+        embeddings = model.encode_text(tokenizer(list(prompts)).to(device)).float()
+        embeddings = torch.nn.functional.normalize(embeddings, dim=-1)
+        scale = float(model.logit_scale.exp())
+    return embeddings.cpu().numpy(), scale
+
+
+def text_spec(source, embeddings, prompts, theft_prompts, logit_scale):
+    """encoder.json for a text feature folder. source: the source folder's spec."""
+    return {
+        "kind": "text",
+        "source": {"kind": source.get("kind", "clip"), "encoder": source.get("encoder")},
+        "encoder": source.get("encoder"),
+        "prompts": list(prompts),
+        "theft_prompts": int(theft_prompts),
+        "logit_scale": round(float(logit_scale), 4),
+        "embeddings": [[round(float(x), 6) for x in row] for row in np.asarray(embeddings)],
+    }
+
+
+def text_features(vectors, embeddings, theft_prompts, logit_scale=100.0):
+    """[T, >=D] source vectors -> float32 [T, K + 1]: softmax over the K prompts,
+    then the summed probability of the first ``theft_prompts`` prompts.
+
+    Only the first D (embedding size) columns are used, so a person-crop vector
+    (D crop dims + people count) works as is. A second with no vector (all
+    zeros, e.g. no person in view) gives all zeros. The source is rounded to
+    float16 first, as stored feature files are, so live and offline agree.
+    """
+    embeddings = np.asarray(embeddings, dtype=np.float32)
+    x = np.asarray(vectors, dtype=np.float16).astype(np.float32)[:, : embeddings.shape[1]]
+    norms = np.linalg.norm(x, axis=1, keepdims=True)
+    valid = norms[:, 0] > 1e-6
+    logits = logit_scale * (x / np.maximum(norms, 1e-6)) @ embeddings.T
+    logits -= logits.max(axis=1, keepdims=True)
+    probs = np.exp(logits)
+    probs /= probs.sum(axis=1, keepdims=True)
+    probs[~valid] = 0.0
+    theft = probs[:, :theft_prompts].sum(axis=1, keepdims=True)
+    return np.concatenate([probs, theft], axis=1).astype(np.float32)
+
+
+class TextPromptFeature:
+    """Live form of a ``text`` spec: one source vector -> one text feature vector."""
+
+    kind = "text"
+
+    def __init__(self, spec):
+        self.embeddings = np.asarray(spec["embeddings"], dtype=np.float32)
+        self.theft_prompts = int(spec["theft_prompts"])
+        self.logit_scale = float(spec.get("logit_scale", 100.0))
+        self.dim = len(self.embeddings) + 1
+
+    def __call__(self, vector):
+        if vector is None:
+            return np.zeros(self.dim, dtype=np.float32)
+        return text_features(np.asarray(vector)[None], self.embeddings, self.theft_prompts, self.logit_scale)[0]
+
+
+def source_index(specs, index):
+    """Position (in specs) of the feature a derived spec at ``index`` is computed from."""
+    wanted = specs[index].get("source") or {}
+
+    def key(spec):  # folders without an "encoder" entry hold the original ViT-B/16 features
+        return spec.get("kind", "clip"), spec.get("encoder") or DEFAULT_ENCODER
+
+    for i, spec in enumerate(specs[:index]):
+        if key(spec) == key(wanted):
+            return i
+    raise ValueError(f"feature {index} ({specs[index].get('kind')}) needs a {wanted} feature listed before it")
 
 
 def encoder_dim(encoder):
