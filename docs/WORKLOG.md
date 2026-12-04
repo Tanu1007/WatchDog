@@ -546,7 +546,7 @@ Same recipe as Part 6 (person crops, 13 s memory, re-alert 30 s). Tried: a spike
 
 ### Part 11: review of rounds 1–6, confidence intervals, round 7 prepared (3 Dec 2026, Tanvi's laptop)
 
-The UCF videos, features and trained models are on Dushyant's laptop (`C:\watchdog-data`), not on this machine (73 GB free; the data is over 100 GB). So this part builds and tests the code here, measures intervals on the reports already in `docs/logs/`, and leaves round 7 ready to run where the data is.
+Dushyant's trained models and feature folders are on his laptop (`C:\watchdog-data`). The full UCF-Crime dataset is also on Tanvi's external drive (`D:\watchdog-data`: all videos, splits, labels, UCF test tracks), so round 7 runs here and rebuilds the features and the current default from scratch.
 
 | # | Start | End | Duration | What was done | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -554,6 +554,7 @@ The UCF videos, features and trained models are on Dushyant's laptop (`C:\watchd
 | 53 | ≈20:40 | 21:04 | ≈25 min | `significance.py` + `scripts/compare_reports.py`: paired bootstrap over test videos (stratified by category) and exact McNemar test. Re-scores each report from raw alert times, so strict and early-warning counts both work. Run on the committed reports. | Results below; log `logs/2026-12-03_compare_reports.log`, JSON `logs/ci_*.json`. |
 | 54 | ≈20:45 | 20:59 | ≈15 min | Text-prompt features: `features.text_features` / `TextPromptFeature` (derived kind `text`), `scripts/build_text_features.py`. `StreamingScene` now computes derived features from another source's vector each second (existing models unchanged). Checked with real CLIP ViT-B/16 (20 prompts × 512-D, logit scale 100). | Live == offline test with two text features passes. |
 | 55 | 21:00 | 21:05 | ≈5 min | `scripts/run_round7.py`: idea 1 (extract `ucf_person_l14`, train `l14_person`), idea 2 (`text`, `text_norm` on top of the idea-1 winner), each compared with the carried-in model (intervals + McNemar). Smoke-tested the reporting on fake runs with committed reports. | 91/91 tests pass (78 before). |
+| 56 | 22:00 | 22:12 | ≈12 min | Round 7 set up on `D:\watchdog-data`. Extraction speed measured: ViT-L/14 frame ≈17–27×, person crops ≈28× real time. Found that open_clip builds `ViT-L-14`/`openai` with plain GELU instead of QuickGELU (it only warns). On UCF frames the GELU and QuickGELU features have cosine 0.94 (ViT-L/14) / 0.97 (ViT-B/16). Round 7 here uses the `-quickgelu` models in new folders (`ucf_clip_l14q`, `ucf_person_b16q`, `ucf_person_l14q`) and retrains the l14_frame baseline with them. Started 22:12. | Running, resumable (`runs\exp7\plan.log`); expect ≈16–18 h. |
 
 **Confidence intervals on earlier decisions** (95%, 10,000 resamples; windows of 52):
 
@@ -571,7 +572,7 @@ Reading:
 3. **Training randomness is as large as most reported gains.** Fold models of the same recipe range 7–13. With few discordant windows (5 vs 0) the bootstrap interval alone looks decisive (fold 0 vs 1: [−8.7, −1.9]) while McNemar says p = 0.06. Rule from now on: a gain is established only if the interval excludes 0 **and** McNemar p < 0.05.
 4. The l14_frame vs person comparison (26 vs 23) can't be checked yet: those per-clip reports are on the data machine (`C:\watchdog-data\eval\exp3_person_spike_both.json`, `exp6_l14_frame_both.json`). Run `scripts\compare_reports.py` on them there.
 
-**Round 7, ready to run** (`python scripts\run_round7.py --data C:\watchdog-data`, resumable, about 5 h extraction + about 4 h training). It starts from the current default (`runs\exp6\l14_frame\ensemble_early30`). Every model is tuned and scored for the 30 s early warning, as the default is. Selection stays training-only; the results table adds the strict and early-warning differences against the carried-in model with intervals and McNemar p.
+**Round 7** (`python scripts\run_round7.py --data D:\watchdog-data`, resumable). On the round-6 machine it starts from the current default (`runs\exp6\l14_frame\ensemble_early30`, GELU features). Elsewhere it first rebuilds that default as `runs\exp7\l14_frame` with QuickGELU features, so all round-7 comparisons are like-for-like. Every model is tuned and scored for the 30 s early warning, as the default is. Selection stays training-only; the results table adds the strict and early-warning differences against the carried-in model with intervals and McNemar p.
 - Idea 1: `l14_person` = ViT-L/14 whole frame + ViT-L/14 person crops.
 - Idea 2: `text` / `text_norm` = idea-1 winner + text-prompt features from the whole frame and the person crops (20 prompts: 10 theft, 10 ordinary scenes; 21-D each). A zero-shot check of the prompts alone is logged for information. Caveat: CLIP's text embeddings of "shoplifting in a store" and "shopping normally in a store" are close (cosine 0.95), so the prompts are expected to help as extra features for the trained scorer rather than on their own.
 
@@ -607,7 +608,7 @@ Reading:
 - [x] Score UCF-Crime alerts for rules vs hybrid (done: neither detects UCF thefts; hybrid adds 2–6 false alerts in 6 h).
 - [x] UCF-Crime theft detection: owner-free scene alarm (Part 3); 7–13/52 windows, 0 Normal false alerts. Shoplifting is still weak.
 - [ ] Measure `--binding-threshold` for hybrid ST-LSTM binding on UCF (needs the VIRAT ST-LSTM runs).
-- [ ] Run round 7 on the machine with the UCF data (`scripts\run_round7.py`; Part 11) and copy `runs\exp7\results_all.md` + `summary.json` into `docs/logs/`.
+- [ ] Round 7 is running on Tanvi's laptop since 3 Dec 22:12 (`D:\watchdog-data\runs\exp7`; Part 11). When done, copy `runs\exp7\results_all.md` + `summary.json` into `docs/logs/`.
 - [ ] Interval check of l14_frame vs person on the data machine (`scripts\compare_reports.py`, Part 11).
 - [ ] ~~PENDING: UCF-Crime theft detection~~ ([GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1), copy in [docs/issues/001-ucf-theft-detection.md](issues/001-ucf-theft-detection.md)): the owner-based alert rule misses thefts with no visible owner (0/52), and hybrid binding adds 2–6 false alarms in 6 h. Fix options: theft cue without an owner, stricter hybrid threshold on unfamiliar cameras, UCF anomaly pretraining, campus clips.
 - [ ] Streaming binder for live `watchdog video`; pose ablation.
