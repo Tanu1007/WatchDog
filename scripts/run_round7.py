@@ -51,6 +51,15 @@ def _load(name, file):
 r6 = _load("round6", "run_round6.py")
 Plan, FOLDS, checkpoint, finish = r6.Plan, r6.FOLDS, r6.checkpoint, r6.finish
 EARLY = 30.0
+
+# CLIP activation. Recent open_clip builds "ViT-L-14" + "openai" with plain GELU and only warns
+# ("QuickGELU mismatch"); OpenAI trained these weights with QuickGELU. On UCF frames the two give
+# feature cosine 0.94 (ViT-L/14) / 0.97 (ViT-B/16). Round 6 (runs/exp6) used GELU, so on that machine
+# round 7 keeps GELU to stay comparable; anywhere else everything is rebuilt with the "-quickgelu"
+# models into new folders (suffix q), so the two kinds of features never mix.
+r6.FEATURES.update({"ucf_clip_l14q": ("clip", "ViT-L-14-quickgelu"),
+                    "ucf_person_b16q": ("person", "ViT-B-16-quickgelu"),
+                    "ucf_person_l14q": ("person", "ViT-L-14-quickgelu")})
 SUFFIX = "early30"
 
 
@@ -240,11 +249,14 @@ def main():
     plan.log("round 7 (ViT-L/14 person crops, text prompts, intervals) started or resumed")
     feats = data / "features"
     try:
+        round6_here = (data / "runs" / "exp6" / "l14_frame" / "calibration.json").exists()
+        q = plan.status.setdefault("clip_suffix", "" if round6_here else "q")
+        plan.mark("clip_activation", "QuickGELU" if q else "GELU (as round 6)")
         best = plan.status.get("best")
         if best is None:
-            features = [feats / "ucf_clip_l14", feats / "ucf_person_b16"]
+            features = [feats / f"ucf_clip_l14{q}", feats / f"ucf_person_b16{q}"]
             runs = data / "runs" / "exp6" / "l14_frame"
-            if (runs / "calibration.json").exists():  # the machine that ran round 6
+            if not q:  # the machine that ran round 6
                 report = data / "eval" / "l14_frame_early30_early30.json"
                 tune_and_evaluate(plan, "l14_frame", runs, features, report)
             else:  # elsewhere: rebuild the default with the same recipe (exp7/l14_frame)
@@ -257,9 +269,9 @@ def main():
 
         # idea 1: ViT-L/14 person crops
         if not checkpoint(plan, "idea1"):
-            r6.extract(plan, "ucf_person_l14")
+            r6.extract(plan, f"ucf_person_l14{q}")
             base = json.loads(Path(best["report"]).read_text(encoding="utf-8"))
-            features = [feats / "ucf_clip_l14", feats / "ucf_person_l14"]
+            features = [feats / f"ucf_clip_l14{q}", feats / f"ucf_person_l14{q}"]
             options = [o for o in best["options"]]
             runs, report = experiment(plan, "l14_person", features, options)
             tried = [candidate("l14_person", runs, features, options, report,
