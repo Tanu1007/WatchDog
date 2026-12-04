@@ -544,6 +544,37 @@ Same recipe as Part 6 (person crops, 13 s memory, re-alert 30 s). Tried: a spike
 - **Idea 10 (per-second labels on test halves):** each test half was scored by a model trained with the other half's per-second labels (52 windows merged; training recall is the mean of both models). Lower on training (0.652) and test (22 vs 23). Kept current. A model trained on all test labels would leave no untouched test set, so it was not built.
 - **Default model not changed by the run.** Afterwards (3 Dec evening) the user switched the default to l14_frame; see SESSION_LOG step 25. Files: `C:\watchdog-data\runs\exp6` (results_all.md, status.json, plan.log); copies `docs\logs\exp6_results_round6.md`, `docs\logs\exp6_status_round6.json`. Code: commits `cc3d99e`, `868d698`. Details and undo notes: SESSION_LOG step 24.
 
+### Part 11: review of rounds 1–6, confidence intervals, round 7 prepared (3 Dec 2026, Tanvi's laptop)
+
+The UCF videos, features and trained models are on Dushyant's laptop (`C:\watchdog-data`), not on this machine (73 GB free; the data is over 100 GB). So this part builds and tests the code here, measures intervals on the reports already in `docs/logs/`, and leaves round 7 ready to run where the data is.
+
+| # | Start | End | Duration | What was done | Result |
+| --- | --- | --- | --- | --- | --- |
+| 52 | ≈20:15 | ≈20:35 | ≈20 min | Reviewed Dushyant's branch (PR #2, 40 commits, 30 Nov–3 Dec): scene alarm, rounds 1–6, default model. Picked the next three steps: ViT-L/14 person crops, CLIP text-prompt features, confidence intervals. | Summary and plan below. |
+| 53 | ≈20:40 | 21:04 | ≈25 min | `significance.py` + `scripts/compare_reports.py`: paired bootstrap over test videos (stratified by category) and exact McNemar test. Re-scores each report from raw alert times, so strict and early-warning counts both work. Run on the committed reports. | Results below; log `logs/2026-12-03_compare_reports.log`, JSON `logs/ci_*.json`. |
+| 54 | ≈20:45 | 20:59 | ≈15 min | Text-prompt features: `features.text_features` / `TextPromptFeature` (derived kind `text`), `scripts/build_text_features.py`. `StreamingScene` now computes derived features from another source's vector each second (existing models unchanged). Checked with real CLIP ViT-B/16 (20 prompts × 512-D, logit scale 100). | Live == offline test with two text features passes. |
+| 55 | 21:00 | 21:05 | ≈5 min | `scripts/run_round7.py`: idea 1 (extract `ucf_person_l14`, train `l14_person`), idea 2 (`text`, `text_norm` on top of the idea-1 winner), each compared with the carried-in model (intervals + McNemar). Smoke-tested the reporting on fake runs with committed reports. | 91/91 tests pass (78 before). |
+
+**Confidence intervals on earlier decisions** (95%, 10,000 resamples; windows of 52):
+
+| Comparison | Counting | Windows (first → second) | Difference [95%] | McNemar (only first / only second, p) | Established? |
+| --- | --- | --- | --- | --- | --- |
+| 240 → 800 training Normal videos (re-alert 10 s) | strict | 14 → 23 | +9 [+3.1, +15.3] | 1 / 10, p = 0.012 | **Yes** |
+| 240 → 800 training Normal videos (re-alert 30 s) | strict | 13 → 21 | +8 [+3.5, +13.5] | 1 / 9, p = 0.021 | **Yes** |
+| 240 → 800 training Normal videos (re-alert 30 s) | 30 s early | 15 → 25 | +10 [+5.1, +15.7] | 0 / 10, p = 0.002 | **Yes** |
+| Re-alert 10 s → 30 s | strict | 23 → 21 | −2 [−6.5, +2.2] | 4 / 2, p = 0.69 | No (stray alerts: −34 [−62, −10], yes) |
+| Fold 0 → folds 1–4 of one recipe (30 Nov, scene only) | strict | 12 → 7, 7, 11, 13 | −5 to +1 | p = 0.06 to 1.0 | No |
+
+Reading:
+1. **More Normal training video is the one gain that is clearly real.** Every other change in rounds 1–6 moved the count by 1–3 windows, and each model's own interval is about ±7 windows wide. Those changes cannot be told apart on this test set.
+2. **Re-alerting every 30 s instead of 10 s costs no detection we can measure**, and it clearly cuts repeat alerts.
+3. **Training randomness is as large as most reported gains.** Fold models of the same recipe range 7–13. With few discordant windows (5 vs 0) the bootstrap interval alone looks decisive (fold 0 vs 1: [−8.7, −1.9]) while McNemar says p = 0.06. Rule from now on: a gain is established only if the interval excludes 0 **and** McNemar p < 0.05.
+4. The l14_frame vs person comparison (26 vs 23) can't be checked yet: those per-clip reports are on the data machine (`C:\watchdog-data\eval\exp3_person_spike_both.json`, `exp6_l14_frame_both.json`). Run `scripts\compare_reports.py` on them there.
+
+**Round 7, ready to run** (`python scripts\run_round7.py --data C:\watchdog-data`, resumable, about 5 h extraction + about 4 h training). It starts from the current default (`runs\exp6\l14_frame\ensemble_early30`). Every model is tuned and scored for the 30 s early warning, as the default is. Selection stays training-only; the results table adds the strict and early-warning differences against the carried-in model with intervals and McNemar p.
+- Idea 1: `l14_person` = ViT-L/14 whole frame + ViT-L/14 person crops.
+- Idea 2: `text` / `text_norm` = idea-1 winner + text-prompt features from the whole frame and the person crops (20 prompts: 10 theft, 10 ordinary scenes; 21-D each). A zero-shot check of the prompts alone is logged for information. Caveat: CLIP's text embeddings of "shoplifting in a store" and "shopping normally in a store" are close (cosine 0.95), so the prompts are expected to help as extra features for the trained scorer rather than on their own.
+
 ## Decisions and why
 
 | Decision | Why |
@@ -576,5 +607,7 @@ Same recipe as Part 6 (person crops, 13 s memory, re-alert 30 s). Tried: a spike
 - [x] Score UCF-Crime alerts for rules vs hybrid (done: neither detects UCF thefts; hybrid adds 2–6 false alerts in 6 h).
 - [x] UCF-Crime theft detection: owner-free scene alarm (Part 3); 7–13/52 windows, 0 Normal false alerts. Shoplifting is still weak.
 - [ ] Measure `--binding-threshold` for hybrid ST-LSTM binding on UCF (needs the VIRAT ST-LSTM runs).
+- [ ] Run round 7 on the machine with the UCF data (`scripts\run_round7.py`; Part 11) and copy `runs\exp7\results_all.md` + `summary.json` into `docs/logs/`.
+- [ ] Interval check of l14_frame vs person on the data machine (`scripts\compare_reports.py`, Part 11).
 - [ ] ~~PENDING: UCF-Crime theft detection~~ ([GitHub issue #1](https://github.com/Tanu1007/WatchDog/issues/1), copy in [docs/issues/001-ucf-theft-detection.md](issues/001-ucf-theft-detection.md)): the owner-based alert rule misses thefts with no visible owner (0/52), and hybrid binding adds 2–6 false alarms in 6 h. Fix options: theft cue without an owner, stricter hybrid threshold on unfamiliar cameras, UCF anomaly pretraining, campus clips.
 - [ ] Streaming binder for live `watchdog video`; pose ablation.

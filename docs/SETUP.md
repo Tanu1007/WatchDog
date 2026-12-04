@@ -274,6 +274,18 @@ python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_c
     --fix realert_s=30 --spike --early-warning 30 `
     --output "$DATA\runs\exp6\l14_frame\tuning_early30" --ensemble-dir "$DATA\runs\exp6\l14_frame\ensemble_early30"
 watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp6\l14_frame\ensemble_early30"
+
+# Is a difference real? Paired bootstrap over test videos + exact McNemar, strict and 30 s early warning.
+# First report = baseline. Trust a gain only if the interval excludes 0 AND McNemar p < 0.05.
+python scripts\compare_reports.py "$DATA\eval\exp3_person_spike_both.json" "$DATA\eval\exp6_l14_frame_both.json" `
+    --names person l14_frame --early-warning 0 30
+
+# Round 7 (resumable): ViT-L/14 person crops (≈5 h extraction), then CLIP text-prompt features
+# (built from the stored features in minutes; no video decoding), each compared with the carried-in model.
+python scripts\run_round7.py --data $DATA
+# Text features by hand, if needed (one folder per source; --diagnose prints a zero-shot check):
+python scripts\build_text_features.py --source "$DATA\features\ucf_clip_l14" `
+    --output "$DATA\features\ucf_text_clip_l14" --diagnose $DATA
 ```
 
 ## 11. Git

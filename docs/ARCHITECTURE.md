@@ -20,7 +20,9 @@ flowchart LR
     FSM["Alert FSM<br/>owned → deposited → guarded → alert"]:::done
     EVT["Event record<br/>events.json"]:::done
     CLIP["Evidence clip<br/>2 s before, 1 s after"]:::done
-    CLIPF["CLIP ViT-B/16 frame features<br/>4 fps → 1 per second"]:::done
+    CLIPF["CLIP ViT-L/14 frame features<br/>4 fps → 1 per second"]:::done
+    PCROP["CLIP person-crop features<br/>enlarged crops around people"]:::done
+    TXT["Text-prompt features<br/>similarity to theft / normal prompts<br/>(round 7, not yet trained)"]:::todo
     SCENE["Causal scene-anomaly scorer<br/>MIL-trained on UCF-Crime"]:::done
     SALARM["Scene alarm (owner-free)<br/>score ≥ threshold ≥ 2 s + person present"]:::done
     OPS(["Security operator"]):::todo
@@ -33,6 +35,9 @@ flowchart LR
     FSM --> EVT --> OPS
     FSM --> CLIP --> OPS
     CAM --> CLIPF --> SCENE --> SALARM
+    CAM --> PCROP --> SCENE
+    CLIPF -.-> TXT -.-> SCENE
+    PCROP -.-> TXT
     TRK -->|person present| SALARM
     SALARM --> EVT
     SALARM --> CLIP
@@ -86,6 +91,9 @@ flowchart TB
     S10["scripts/train_stlstm.py<br/>scripts/evaluate_stlstm.py"]:::new
     S11["scripts/evaluate_binding.py<br/>rules vs per-pair ST-LSTM"]:::new
     AN["anomaly.py<br/>CLIP features · causal scorer · MIL loss · SceneAlarm"]:::new
+    FE["features.py<br/>person crops · motion · track · text prompts"]:::new
+    SIG["significance.py<br/>paired bootstrap · McNemar"]:::new
+    S13["scripts/build_text_features.py<br/>scripts/compare_reports.py<br/>scripts/run_round7.py"]:::new
     S12["scripts/download_ucf_subset.py<br/>scripts/extract_ucf_features.py<br/>scripts/train_anomaly.py<br/>scripts/calibrate_anomaly.py"]:::new
     S1["scripts/download_virat.py"]:::new
     S2["scripts/virat_to_tracks.py"]:::new
@@ -116,6 +124,9 @@ flowchart TB
     S12 --> AN
     S7 --> AN
     PIPE --> AN
+    AN --> FE
+    S13 --> FE & SIG
+    SIG --> EVA
 ```
 
 Blue nodes were added in this session (see [WORKLOG.md](WORKLOG.md)). `tracking.py` also gained `--imgsz`, open-vocabulary `--item-classes` (YOLO-World) and a fix for tracks that change class mid-sequence.
