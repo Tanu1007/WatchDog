@@ -52,10 +52,12 @@ The bag-owner rules only fire when the system saw who owned an item. A second al
 
 ```bash
 python -m pip install -e '.[vision,anomaly]'
-watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/exp/person/ensemble_realert30
+watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/exp6/l14_frame/ensemble_spike
 ```
 
-The recommended model is the 5-fold ensemble that scores each second from whole-frame CLIP features plus CLIP features of enlarged crops around each detected person (YOLO11n), trained with all 800 UCF-Crime training Normal videos and re-alerting every 30 s. On the UCF-Crime test split it catches 23 of 52 theft windows (honest cross-validated estimate 20.3) with 0.33 false alerts per hour on Normal video. Live use also needs `yolo11n.pt` (downloaded automatically by Ultralytics on first use).
+The recommended model is the 5-fold ensemble that scores each second from whole-frame CLIP ViT-L/14 features plus CLIP ViT-B/16 features of enlarged crops around each detected person (YOLO11n), trained with all 800 UCF-Crime training Normal videos and re-alerting every 30 s. On the UCF-Crime test split it catches 26 of 52 theft windows (31 counting alerts up to 30 s early; nested cross-validated estimate 24.3) with 0 false alerts in 6 hours of Normal test video, but more stray alerts inside theft videos (55, against 38 for the previous model). It was chosen with the test results in view: on held-out training video it alerts on slightly fewer thefts (0.730 against 0.739), so these test numbers are optimistic. It needs both CLIP models (ViT-L/14 needs several times the compute per frame of ViT-B/16) and `yolo11n.pt` (downloaded automatically by Ultralytics on first use).
+
+The previous model (ViT-B/16 for both, 23 of 52 windows, 0.33 false alerts per hour) is still available: `--anomaly runs/exp/person/ensemble_realert30`.
 
 Training, calibration and results are in [docs/SETUP.md](docs/SETUP.md) (section 10b) and [docs/WORKLOG.md](docs/WORKLOG.md).
 

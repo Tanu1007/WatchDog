@@ -398,3 +398,12 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - Code: commits `cc3d99e` (round 6 features, options and plan), `868d698` (3 trainings at once, track features during idea 6, L/14 person crops only if the whole-frame model wins). No code fixes were needed overnight after that.
 - Laptop sleep on AC restored to 5 min (`powercfg /change standby-timeout-ac 5`); the hourly Claude task for round 6 is disabled.
 - Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp6`, `C:\watchdog-data\features\ucf_clip_l14`, `ucf_track`, the other-category files in `ucf_clip_b16` / `ucf_person_b16`, the two `ucf_other*_splits.csv` and the downloaded other-category videos (list in `raw\ucf_crime\other_category_files.txt`). No default model change to undo.
+
+## Step 25 - Default model switched to l14_frame (2026-12-03 19:09)
+
+- **User's choice** after round 6: "Switch to l14_frame". The default scene model is now `runs/exp6/l14_frame/ensemble_spike`: whole-frame CLIP ViT-L/14 + ViT-B/16 person crops, 5-fold ensemble, threshold 0.8389 (from training Normal video), persistence 2 s, clear 2 s, smoothing 3 s, re-alert 30 s.
+- This overrides the training-only rule: l14_frame's held-out training recall is slightly lower (0.730 vs 0.739), and it was picked with the UCF test results in view, so its test numbers are optimistic. The README says so.
+- **Test re-run on the new default** (`C:\watchdog-data\eval\default_l14_frame_recheck.json`, identical to round 6's report): 26 of 52 theft windows (31 with 30 s early warning), Stealing 6/7, Shoplifting 7/25, Robbery 2/5, Burglary 11/15; 0 false alerts in 6.0 h of Normal test video (150 videos); 55 stray alerts in theft videos (45 counting early warnings); per-second AUC 0.925.
+- **Live check:** `StreamingScene` (the `watchdog video` path) on the first 60 s of Shoplifting005 gives the same per-second scores as the offline features (max difference 0.013, correlation 1.000). It loads ViT-L/14 for the frame and ViT-B/16 for the person crops from the model's feature specs. 77 unit tests pass.
+- Changed: README (command, description, previous model kept as an option), docs/SETUP.md section 10b (how to build it), WORKLOG decisions table.
+- Undo: revert this commit; the previous default `runs/exp/person/ensemble_realert30` is untouched.

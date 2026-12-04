@@ -262,6 +262,13 @@ python scripts\extract_ucf_features.py --data $DATA --kind person --detector "$D
 # then run the whole plan (folds, calibration, inner models, timing, evaluation) resumably:
 python scripts\run_improvement_plan.py --data $DATA
 watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp\person\ensemble_realert30"
+
+# Default model since 3 Dec (user's choice after round 6): whole-frame CLIP ViT-L/14 + ViT-B/16 person crops.
+# Extract the ViT-L/14 whole-frame features, then run round 6 (idea 6 trains l14_frame) resumably:
+python scripts\extract_ucf_features.py --data $DATA --clip-model ViT-L-14 --pretrained openai `
+    --output "$DATA\features\ucf_clip_l14"
+python scripts\run_round6.py --data $DATA
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp6\l14_frame\ensemble_spike"
 ```
 
 ## 11. Git
