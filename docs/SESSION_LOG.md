@@ -407,3 +407,20 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - **Live check:** `StreamingScene` (the `watchdog video` path) on the first 60 s of Shoplifting005 gives the same per-second scores as the offline features (max difference 0.013, correlation 1.000). It loads ViT-L/14 for the frame and ViT-B/16 for the person crops from the model's feature specs. 77 unit tests pass.
 - Changed: README (command, description, previous model kept as an option), docs/SETUP.md section 10b (how to build it), WORKLOG decisions table.
 - Undo: revert this commit; the previous default `runs/exp/person/ensemble_realert30` is untouched.
+
+## Step 26 - 30 s early warning set on the default model (2026-12-03 19:15)
+
+- **User's request:** "set the 30s early warning so that it can catch more theft and test it again". Early warning was only a way of counting until now; it is now a setting.
+- Code: `evaluation.score_alerts(..., early=)`; `--early-warning SECONDS` in `scripts/evaluate_ucf.py` and `scripts/tune_scene_alarm.py` (default 0 = old behaviour). An alert up to that many seconds before a theft window's labelled start counts as catching it, and is not a stray alert. New unit test; 78 tests pass.
+- Re-tuned l14_frame's timing with `--early-warning 30` (same protocol: threshold from out-of-fold training Normal video at <= 0.5 FA/h, re-alert 30 s, timing by nested CV over test videos). Chosen: persistence 1 s, smoothing 1 s, clear 5 s, threshold 0.8249 (0.489 FA/h on training Normal). Default is now `runs/exp6/l14_frame/ensemble_early30`.
+
+| l14_frame timing | Counting | Windows (of 52) | Stealing | Shoplifting | Robbery | Burglary | Normal FA (6 h) | Stray in theft videos | Nested CV |
+|---|---|---|---|---|---|---|---|---|---|
+| ensemble_spike (before) | strict | 26 | 6/7 | 7/25 | 2/5 | 11/15 | 0 | 55 | 24.3 |
+| ensemble_spike (before) | 30 s early | 31 | 7/7 | 9/25 | 3/5 | 12/15 | 0 | 45 | - |
+| **ensemble_early30 (new default)** | **30 s early** | **34** | 7/7 | 10/25 | 4/5 | 13/15 | 0 | 41 | 33.6 |
+| ensemble_early30 | strict | 23 | 5/7 | 5/25 | 3/5 | 10/15 | 0 | 55 | - |
+
+- Reports: `C:\watchdog-data\eval\l14_frame_spike_early30.json`, `l14_frame_early30_early30.json`, `l14_frame_early30_standard.json`; tuning `runs\exp6\l14_frame\tuning_early30\tuning.json`; logs `runs\exp6\logs\l14_frame_*early30*.log`.
+- Caveat: an early warning is an alert before the labelled theft start; some are the build-up, some coincidence. The strict count drops from 26 to 23, so the extra catches are early ones.
+- Undo: revert this commit and point `--anomaly` back at `runs/exp6/l14_frame/ensemble_spike`.

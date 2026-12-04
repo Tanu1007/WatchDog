@@ -268,7 +268,12 @@ watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\
 python scripts\extract_ucf_features.py --data $DATA --clip-model ViT-L-14 --pretrained openai `
     --output "$DATA\features\ucf_clip_l14"
 python scripts\run_round6.py --data $DATA
-watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp6\l14_frame\ensemble_spike"
+# then tune the timing for 30 s early warning (threshold still from training Normal video):
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_l14" "$DATA\features\ucf_person_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\exp6\l14_frame" `
+    --fix realert_s=30 --spike --early-warning 30 `
+    --output "$DATA\runs\exp6\l14_frame\tuning_early30" --ensemble-dir "$DATA\runs\exp6\l14_frame\ensemble_early30"
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp6\l14_frame\ensemble_early30"
 ```
 
 ## 11. Git

@@ -169,18 +169,21 @@ def score_bindings(bindings, owners, present_items, mapping=None):
     }
 
 
-def score_alerts(alert_times, windows, tolerance=2.0):
+def score_alerts(alert_times, windows, tolerance=2.0, early=0.0):
     """Match alert decision times (s) to labelled anomaly windows.
 
     windows: [(start, end)] in seconds. An alert within [start - tolerance,
     end + tolerance] detects that window; every other alert is a false alert.
-    Lead time is end - first matching alert (positive: warned before the event
-    ended); delay is first matching alert - start.
+    With early > tolerance, an alert up to ``early`` seconds before the start
+    also counts (early warning). Lead time is end - first matching alert
+    (positive: warned before the event ended); delay is first matching alert -
+    start (negative for an early warning).
     """
     events = []
     matched = set()
+    before = max(tolerance, early)
     for start, end in windows:
-        hits = [t for t in alert_times if start - tolerance <= t <= end + tolerance]
+        hits = [t for t in alert_times if start - before <= t <= end + tolerance]
         matched.update(hits)
         first = min(hits) if hits else None
         events.append({

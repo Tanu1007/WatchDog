@@ -89,7 +89,7 @@ def calibrate(normal_scores, policy, target, ratio=0.0):
     return chosen, rate
 
 
-def clip_results(policy, test, scores, tolerance):
+def clip_results(policy, test, scores, tolerance, early=0.0):
     """Per test clip: (windows detected, windows, false alerts, hours, is_normal)."""
     results = {}
     cache = {}
@@ -98,7 +98,7 @@ def clip_results(policy, test, scores, tolerance):
         if key not in cache:
             cache[key] = anomaly.smooth(scores[clip], policy.smoothing_s)
         times = anomaly.fast_alert_times(cache[key], info["present"], policy, raw=scores[clip])
-        events, false_times = evaluation.score_alerts(times, info["windows"], tolerance)
+        events, false_times = evaluation.score_alerts(times, info["windows"], tolerance, early)
         results[clip] = (
             sum(e["detected"] for e in events), len(events), len(false_times),
             info["hours"], info["category"] == "Normal",
@@ -138,6 +138,8 @@ def main():
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--target-fa-per-hour", type=float, default=0.5)
     parser.add_argument("--tolerance", type=float, default=2.0)
+    parser.add_argument("--early-warning", type=float, default=0.0,
+                        help="also count an alert up to this many seconds before a theft window as catching it")
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output", type=Path, help="default: <runs-root>/tuning")
@@ -217,7 +219,7 @@ def main():
             table[(mode, index)] = {
                 "policy": policy,
                 "train_fa_per_hour": round(rate, 3),
-                "results": [clip_results(policy, test, s, args.tolerance) for s in score_sets],
+                "results": [clip_results(policy, test, s, args.tolerance, args.early_warning) for s in score_sets],
             }
         print(f"{mode}: {len(candidates)} policies calibrated and scored", flush=True)
 
@@ -273,6 +275,7 @@ def main():
         "target_fa_per_hour": args.target_fa_per_hour,
         "grid": GRID,
         "fixed": args.fix,
+        "early_warning_seconds": args.early_warning,
         "calibration_normal_hours": round(sum(len(s) for s in normals["single"]) / 3600, 3),
         "baseline": {},
         "nested_cv": {},

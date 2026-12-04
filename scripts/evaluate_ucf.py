@@ -4,7 +4,8 @@ Replays tracks from scripts/track_videos.py through the rules engine and, with
 --anomaly, through the owner-free scene alarm (watchdog_cctv.anomaly) as well.
 --alarms picks which paths raise alerts: owner (the bag-owner FSM), scene, or
 both (union). For theft categories, an alert inside a labelled anomaly window (+- --tolerance seconds)
-detects that window; lead time is the window end minus the first such alert.
+detects that window (with --early-warning S, also an alert up to S seconds
+before the window starts); lead time is the window end minus the first such alert.
 Every alert in a Normal video, and every alert outside the windows of a theft
 video, is a false alert. Writes a JSON report and prints a summary.
 
@@ -75,6 +76,8 @@ def main():
     parser.add_argument("--config", type=Path, help="rules JSON (default: built-in Rules)")
     parser.add_argument("--categories", nargs="+", default=[*THEFT_CATEGORIES, "Normal"])
     parser.add_argument("--tolerance", type=float, default=2.0, help="seconds around each window")
+    parser.add_argument("--early-warning", type=float, default=0.0,
+                        help="also count an alert up to this many seconds before a theft window as catching it")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--stlstm", type=Path, help="train_stlstm run folder for learned/hybrid binding")
     parser.add_argument("--binding", choices=BINDING_MODES, default="rules")
@@ -140,10 +143,11 @@ def main():
                 alerts += anomaly.run_scene_alarm(scores, policy, people)
         alert_times = sorted(alert.decision_timestamp for alert in alerts)
         reasons = Counter(alert.trigger_reason for alert in alerts)
-        events, false_times = evaluation.score_alerts(alert_times, windows, args.tolerance)
+        events, false_times = evaluation.score_alerts(alert_times, windows, args.tolerance, args.early_warning)
         duration = label["duration_seconds"]
+        before = max(args.tolerance, args.early_warning)
         inside = sum(
-            min(duration, end + args.tolerance) - max(0.0, start - args.tolerance) for start, end in windows
+            min(duration, end + args.tolerance) - max(0.0, start - before) for start, end in windows
         )
         results.append({
             "clip_id": clip,
@@ -170,6 +174,7 @@ def main():
         "scene_policy": policy.__dict__ if policy else None,
         "second_auc": round(anomaly.roc_auc(second_labels, second_scores), 4) if second_scores else None,
         "tolerance_seconds": args.tolerance,
+        "early_warning_seconds": args.early_warning,
         "theft": summarize(results, "theft"),
         "normal": summarize(results, "normal"),
         "by_category": {
