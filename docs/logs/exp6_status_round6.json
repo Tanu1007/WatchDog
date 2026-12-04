@@ -1,0 +1,135 @@
+{
+ "state": "done",
+ "updated": "2026-12-03 17:53:22",
+ "pid": 15696,
+ "best": {
+  "name": "current (person)",
+  "runs": "C:\\watchdog-data\\runs\\exp\\person",
+  "features": [
+   "C:\\watchdog-data\\features\\ucf_clip_b16",
+   "C:\\watchdog-data\\features\\ucf_person_b16"
+  ],
+  "options": [],
+  "row": {
+   "experiment": "current (person)",
+   "features": [
+    "ucf_clip_b16",
+    "ucf_person_b16"
+   ],
+   "train_options": [],
+   "train_heldout_theft_recall": 0.7388,
+   "cv_windows_mean_sd": [
+    20.2,
+    0.98
+   ],
+   "cv_normal_false_alerts_6h": 0.6,
+   "cv_theft_video_stray": 40.8,
+   "deployed_policy": {
+    "threshold": 0.890903,
+    "persistence_s": 2.0,
+    "clear_s": 5.0,
+    "smoothing_s": 3.0,
+    "require_person": true,
+    "realert_s": 30.0,
+    "spike_threshold": 0.0
+   },
+   "deployed_windows": 23,
+   "deployed_normal_false_alerts": 2,
+   "deployed_normal_fa_per_hour": 0.333,
+   "deployed_theft_video_stray": 38,
+   "deployed_by_category": {
+    "Stealing": "6/7",
+    "Shoplifting": "6/25",
+    "Robbery": "3/5",
+    "Burglary": "8/15"
+   },
+   "second_auc": 0.911,
+   "ensemble": "C:\\watchdog-data\\runs\\exp\\person\\ensemble_spike",
+   "train_recall_by_category": {
+    "Burglary": "63/87",
+    "Robbery": "116/145",
+    "Shoplifting": "13/29",
+    "Stealing": "71/95"
+   },
+   "early_warning_30s": {
+    "lead_seconds": 30.0,
+    "windows": 52,
+    "windows_standard": 23,
+    "windows_early": 28,
+    "stray_standard": 38,
+    "stray_early": 29,
+    "by_category": {
+     "Burglary": {
+      "windows": 15,
+      "standard": 8,
+      "early": 9
+     },
+     "Robbery": {
+      "windows": 5,
+      "standard": 3,
+      "early": 3
+     },
+     "Shoplifting": {
+      "windows": 25,
+      "standard": 6,
+      "early": 9
+     },
+     "Stealing": {
+      "windows": 7,
+      "standard": 6,
+      "early": 7
+     }
+    }
+   }
+  }
+ },
+ "idea3": {
+  "tried": [],
+  "kept": "current (person)"
+ },
+ "stage_idea3": "done",
+ "stage_feat_ucf_clip_l14_ucf_crime": "done",
+ "stage_feat_ucf_person_b16_ucf_crime": "done",
+ "stage_feat_ucf_track_ucf_crime": "done",
+ "exp_l14_frame": "done",
+ "skip_person_l14": true,
+ "idea6": {
+  "tried": [
+   "l14_frame"
+  ],
+  "kept": "current (person)"
+ },
+ "stage_idea6": "done",
+ "exp_track": "done",
+ "exp_track_norm": "done",
+ "idea7": {
+  "tried": [
+   "track",
+   "track_norm"
+  ],
+  "kept": "current (person)"
+ },
+ "stage_idea7": "done",
+ "stage_download_other": "done",
+ "stage_feat_ucf_clip_b16_ucf_other": "done",
+ "stage_feat_ucf_person_b16_ucf_other": "done",
+ "exp_other_all": "done",
+ "exp_other_human": "done",
+ "idea9": {
+  "tried": [
+   "other_all",
+   "other_human"
+  ],
+  "kept": "current (person)"
+ },
+ "stage_idea9": "done",
+ "exp_frame_h0": "done",
+ "exp_frame_h1": "done",
+ "idea10": {
+  "tried": [
+   "frame"
+  ],
+  "kept": "current (person)"
+ },
+ "stage_idea10": "done"
+}

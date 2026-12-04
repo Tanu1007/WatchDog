@@ -372,3 +372,29 @@ Test split: 52 labelled theft windows, 150 Normal videos (6.0 h). All variants u
 - Full numbers: `docs\logs\exp5_summary_round5.json`. Run log and checkpoints: `C:\watchdog-data\runs\exp5`.
 - Code: commits `74eddd7` (Drive downloader, resumable `run_camnuvem_plan.py`), `0e980c5` (download retry). Resume script `C:\watchdog-data\start_camnuvem.ps1`; the hourly Claude task is disabled now that the round is done.
 - Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp5`, the `cn_*` files in the feature folders and `C:\watchdog-data\raw\camnuvem*`. No default model change to undo.
+
+## Step 24 - Round 6: remaining ideas 3, 6, 7, 9, 10 (finished 2026-12-03 17:53)
+
+- **Protocol (unchanged):** thresholds calibrated on UCF training Normal video only (<= 0.5 false alerts/h), re-alert every 30 s, and after each idea the model carried forward is chosen on training data only (held-out training theft recall). The UCF test numbers are reported but never used for the choice. Run by `scripts/run_round6.py` (resumable, `C:\watchdog-data\start_round6.ps1`), started 2026-12-03 02:23, finished 2026-12-03 17:53 (the laptop slept for most of the night until sleep on AC was turned off at 11:05).
+- **Result: after every idea the training-only rule kept the current default (global CLIP B/16 + person crops, `C:\watchdog-data\runs\exp\person\ensemble_realert30`).** No new model was carried forward.
+
+| Model (idea) | Features / options | Train thefts alerted | Train Shoplifting | Nested CV windows (of 52) | Test windows (of 52) | Test with 30 s early warning | Shoplifting test (standard / early) | Normal FA/h | Stray alerts (standard / early) |
+|---|---|---|---|---|---|---|---|---|---|
+| **current (person), kept** | clip_b16 + person_b16 | 0.739 | 13/29 | 20.2 ± 0.98 | 23 | 28 | 6/25 / 9 | 0.333 | 38 / 29 |
+| l14_frame (6) | clip_l14 + person_b16 | 0.730 | 16/29 | 24.3 ± 0.78 | 26 | 31 | 7/25 / 9 | 0.0 | 55 / 45 |
+| track (7) | + ucf_track | 0.722 | 13/29 | 19.9 ± 0.54 | 22 | 29 | 5/25 / 8 | 0.333 | 44 / 35 |
+| track_norm (7) | + ucf_track, `--per-source-norm` | 0.691 | 15/29 | 19.4 ± 1.02 | 22 | 28 | 4/25 / 8 | 0.0 | 48 / 38 |
+| other_all (9) | `--extra-negative ucf_other_splits.csv` | 0.292 | 8/29 | 7.7 ± 0.64 | 10 | 12 | 4/25 / 5 | 0.499 | 27 / 21 |
+| other_human (9) | `--extra-negative ucf_other_human_splits.csv` | 0.337 | 10/29 | 7.5 ± 1.02 | 9 | 12 | 3/25 / 5 | 0.333 | 23 / 16 |
+| frame (10) | `--frame-clips <other test half>` | 0.652 | 12/29 | 18.8 ± 1.41 | 22 | 26 | 5/25 / 7 | 0.0 | 39 / 32 |
+
+- **Idea 3 (early-warning score, scoring only):** counting alerts up to 30 s before a labelled theft window, the current model catches 28/52 instead of 23/52 and stray alerts in theft videos fall from 38 to 29; Normal false alerts unchanged. Reported for every model since.
+- **Idea 6 (ViT-L/14):** kept current, because l14_frame's held-out training recall is slightly lower (0.730 vs 0.739). **Honest note: the UCF test disagrees.** l14_frame is better on test (nested CV 24.3 vs 20.2, deployed 26 vs 23 of 52, 31 vs 28 with early warning, Shoplifting 7/25 vs 6/25, 0 vs 0.33 Normal FA/h) and on training Shoplifting (16/29 vs 13/29), but it makes more stray alerts inside theft videos (55 vs 38). The training gap is small (about 3 of 356 thefts), so this is the one result worth a look in the morning. Because the whole-frame L/14 model did not win on training data, the ViT-L/14 person crops (about 5 h) were not extracted (`skip_person_l14`).
+- **Idea 7 (tracking signals):** both variants lower on training (0.722, 0.691) and on test (22 of 52); more stray alerts. Kept current.
+- **Idea 9 (other UCF categories as non-theft):** adding the other crime categories (550 files, 14.2 GB) as negatives collapses recall (training 0.29–0.34, test 9–10 of 52): those videos look too much like theft scenes, so the model learns to suppress them. Kept current.
+- **Idea 10 (per-second labels on test halves):** each test half was scored by a model trained with the other half's per-second labels (52 windows merged; training recall is the mean of both models). Lower on training (0.652) and test (22 vs 23). Kept current. A model trained on all test labels would leave no untouched test set, so it was not built.
+- **The default model has NOT been changed** (README and configs untouched); switching to l14_frame or anything else is the user's decision.
+- Files: per-idea results `C:\watchdog-data\runs\exp6\results_idea<N>.md`, all together in `results_all.md`, state in `status.json`, run log `plan.log`, step logs `runs\exp6\logs`. Copies in the repo: `docs\logs\exp6_status_round6.json`, `docs\logs\exp6_results_round6.md`. New features: `C:\watchdog-data\features\ucf_clip_l14`, `ucf_track`, other-category features in `ucf_clip_b16` / `ucf_person_b16`; other-category split files `C:\watchdog-data\ucf_other_splits.csv`, `ucf_other_human_splits.csv`; test halves `runs\exp6\test_half0.json`, `test_half1.json`.
+- Code: commits `cc3d99e` (round 6 features, options and plan), `868d698` (3 trainings at once, track features during idea 6, L/14 person crops only if the whole-frame model wins). No code fixes were needed overnight after that.
+- Laptop sleep on AC restored to 5 min (`powercfg /change standby-timeout-ac 5`); the hourly Claude task for round 6 is disabled.
+- Undo: revert those commits and this docs commit; delete `C:\watchdog-data\runs\exp6`, `C:\watchdog-data\features\ucf_clip_l14`, `ucf_track`, the other-category files in `ucf_clip_b16` / `ucf_person_b16`, the two `ucf_other*_splits.csv` and the downloaded other-category videos (list in `raw\ucf_crime\other_category_files.txt`). No default model change to undo.
