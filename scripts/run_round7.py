@@ -242,10 +242,15 @@ def main():
     try:
         best = plan.status.get("best")
         if best is None:
-            runs = data / "runs" / "exp6" / "l14_frame"
             features = [feats / "ucf_clip_l14", feats / "ucf_person_b16"]
-            report = data / "eval" / "l14_frame_early30_early30.json"
-            tune_and_evaluate(plan, "l14_frame", runs, features, report)
+            runs = data / "runs" / "exp6" / "l14_frame"
+            if (runs / "calibration.json").exists():  # the machine that ran round 6
+                report = data / "eval" / "l14_frame_early30_early30.json"
+                tune_and_evaluate(plan, "l14_frame", runs, features, report)
+            else:  # elsewhere: rebuild the default with the same recipe (exp7/l14_frame)
+                for f in features:
+                    r6.extract(plan, f.name)
+                runs, report = experiment(plan, "l14_frame", features, [])
             row = make_row("current (l14_frame)", runs, features, [], report)
             best = candidate("current (l14_frame)", runs, features, [], report, row)
             plan.mark("best", best)
