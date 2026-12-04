@@ -282,5 +282,26 @@ class TextStreamingTest(unittest.TestCase):
             np.testing.assert_allclose(streamed, offline, atol=2e-3)
 
 
+class NmsTimeLimitTest(unittest.TestCase):
+    def test_time_limit_is_raised_once(self):
+        try:
+            from ultralytics.utils import nms
+        except ImportError:
+            self.skipTest("ultralytics not installed")
+        from watchdog_cctv import features
+
+        saved = nms.non_max_suppression
+        seen = []
+        nms.non_max_suppression = lambda *a, **k: seen.append(k) or "ok"
+        try:
+            self.assertTrue(features.disable_nms_time_limit())
+            self.assertTrue(features.disable_nms_time_limit())  # not wrapped twice
+            self.assertEqual(nms.non_max_suppression("preds", max_time_img=0.05), "ok")
+            self.assertEqual(len(seen), 1)
+            self.assertGreaterEqual(seen[0]["max_time_img"], 3600.0)
+        finally:
+            nms.non_max_suppression = saved
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,6 +66,29 @@ NORMAL_PROMPTS = (
 )
 
 
+def disable_nms_time_limit():
+    """Ultralytics stops NMS after 2 s + 0.05 s per image and leaves the rest of
+    the batch with NO detections ("NMS time limit exceeded"). Offline extraction
+    sends 128-frame batches while other threads keep the GPU busy with CLIP, so
+    that limit was hit and whole seconds lost their person crops. Raise it so a
+    slow GPU only delays detection. Idempotent; a no-op without ultralytics."""
+    try:
+        from ultralytics.utils import nms
+    except ImportError:
+        return False
+    original = nms.non_max_suppression
+    if getattr(original, "_watchdog_no_limit", False):
+        return True
+
+    def non_max_suppression(*args, **kwargs):
+        kwargs["max_time_img"] = 3600.0
+        return original(*args, **kwargs)
+
+    non_max_suppression._watchdog_no_limit = True
+    nms.non_max_suppression = non_max_suppression
+    return True
+
+
 def _sampled(timestamp, state, interval):
     """Timestamp-based sampling shared by offline and live paths."""
     if timestamp + 1e-9 >= state["next"]:
@@ -91,6 +114,7 @@ class PersonCropFeaturizer:
             from ultralytics import YOLO
 
             detector_model = YOLO(detector)
+        disable_nms_time_limit()
         self.detector = detector_model
         self.lock = threading.Lock()
         self.dim = encoder_dim(encoder) + 1
@@ -274,6 +298,7 @@ class TrackSignalFeaturizer:
             from ultralytics import YOLO
 
             detector_model = YOLO(detector)
+        disable_nms_time_limit()
         self.detector = detector_model
         self.lock = threading.Lock()
         self.reset()
