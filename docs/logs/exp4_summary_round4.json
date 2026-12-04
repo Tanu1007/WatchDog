@@ -1,0 +1,139 @@
+[
+ {
+  "experiment": "current (person)",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_person_b16"
+  ],
+  "train_options": [],
+  "train_heldout_theft_recall": 0.7388,
+  "cv_windows_mean_sd": [
+   20.2,
+   0.98
+  ],
+  "cv_normal_false_alerts_6h": 0.6,
+  "cv_theft_video_stray": 40.8,
+  "deployed_policy": {
+   "threshold": 0.890903,
+   "persistence_s": 2.0,
+   "clear_s": 5.0,
+   "smoothing_s": 3.0,
+   "require_person": true,
+   "realert_s": 30.0,
+   "spike_threshold": 0.0
+  },
+  "deployed_windows": 23,
+  "deployed_normal_false_alerts": 2,
+  "deployed_normal_fa_per_hour": 0.333,
+  "deployed_theft_video_stray": 38,
+  "deployed_by_category": {
+   "Stealing": "6/7",
+   "Shoplifting": "6/25",
+   "Robbery": "3/5",
+   "Burglary": "8/15"
+  },
+  "second_auc": 0.911,
+  "ensemble": "C:\\watchdog-data\\runs\\exp\\person\\ensemble_spike",
+  "train_recall_by_category": {
+   "Burglary": "63/87",
+   "Robbery": "116/145",
+   "Shoplifting": "13/29",
+   "Stealing": "71/95"
+  }
+ },
+ {
+  "experiment": "ext",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_person_b16"
+  ],
+  "train_options": [
+   "--extra-train",
+   "zenodo_shoplifting_splits.csv",
+   "--extra-exclude",
+   "zenodo_shoplifting_overlap_exclude.json"
+  ],
+  "train_heldout_theft_recall": 0.6966,
+  "cv_windows_mean_sd": [
+   19.5,
+   0.67
+  ],
+  "cv_normal_false_alerts_6h": 1,
+  "cv_theft_video_stray": 44.9,
+  "deployed_policy": {
+   "threshold": 0.858149,
+   "persistence_s": 2.0,
+   "clear_s": 2.0,
+   "smoothing_s": 3.0,
+   "require_person": true,
+   "realert_s": 30.0,
+   "spike_threshold": 0.0
+  },
+  "deployed_windows": 21,
+  "deployed_normal_false_alerts": 1,
+  "deployed_normal_fa_per_hour": 0.166,
+  "deployed_theft_video_stray": 45,
+  "deployed_by_category": {
+   "Stealing": "6/7",
+   "Shoplifting": "5/25",
+   "Robbery": "3/5",
+   "Burglary": "7/15"
+  },
+  "second_auc": 0.9046,
+  "ensemble": "C:\\watchdog-data\\runs\\exp4\\ext\\ensemble_spike",
+  "train_recall_by_category": {
+   "Burglary": "60/87",
+   "Robbery": "110/145",
+   "Shoplifting": "13/29",
+   "Stealing": "65/95"
+  }
+ },
+ {
+  "experiment": "ext_bal",
+  "features": [
+   "ucf_clip_b16",
+   "ucf_person_b16"
+  ],
+  "train_options": [
+   "--extra-train",
+   "zenodo_shoplifting_splits.csv",
+   "--extra-exclude",
+   "zenodo_shoplifting_overlap_exclude.json",
+   "--balance-categories"
+  ],
+  "train_heldout_theft_recall": 0.7556,
+  "cv_windows_mean_sd": [
+   20.3,
+   1.27
+  ],
+  "cv_normal_false_alerts_6h": 1.7,
+  "cv_theft_video_stray": 45.2,
+  "deployed_policy": {
+   "threshold": 0.927574,
+   "persistence_s": 1.0,
+   "clear_s": 2.0,
+   "smoothing_s": 1.0,
+   "require_person": true,
+   "realert_s": 30.0,
+   "spike_threshold": 0.0
+  },
+  "deployed_windows": 23,
+  "deployed_normal_false_alerts": 1,
+  "deployed_normal_fa_per_hour": 0.166,
+  "deployed_theft_video_stray": 47,
+  "deployed_by_category": {
+   "Stealing": "6/7",
+   "Shoplifting": "4/25",
+   "Robbery": "3/5",
+   "Burglary": "10/15"
+  },
+  "second_auc": 0.9062,
+  "ensemble": "C:\\watchdog-data\\runs\\exp4\\ext_bal\\ensemble_spike",
+  "train_recall_by_category": {
+   "Burglary": "65/87",
+   "Robbery": "117/145",
+   "Shoplifting": "15/29",
+   "Stealing": "72/95"
+  }
+ }
+]

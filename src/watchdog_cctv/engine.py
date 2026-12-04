@@ -34,11 +34,13 @@ class ItemMemory:
 BINDING_MODES = ("rules", "learned", "hybrid")
 
 
-def engine_options(binding="rules", stlstm_run=None, hop=15):
+def engine_options(binding="rules", stlstm_run=None, hop=15, threshold=None):
     """Return frames -> extra OwnershipEngine keyword arguments for a binding mode.
 
     For learned/hybrid binding, stlstm_run is a train_stlstm output folder; its
     model.pt and stored threshold build a per-clip ScheduledBinder (needs torch).
+    threshold overrides the stored one, e.g. a stricter value for unfamiliar,
+    low-resolution cameras where the VIRAT-trained binder over-binds.
     """
     if binding == "rules":
         return lambda frames: {}
@@ -47,7 +49,8 @@ def engine_options(binding="rules", stlstm_run=None, hop=15):
     from . import stlstm
 
     model, checkpoint = stlstm.load(Path(stlstm_run) / "model.pt")
-    threshold = checkpoint.get("threshold", 0.5)
+    if threshold is None:
+        threshold = checkpoint.get("threshold", 0.5)
     return lambda frames: {
         "binder": stlstm.ScheduledBinder.from_frames(model, frames, threshold, hop),
         "binding": binding,

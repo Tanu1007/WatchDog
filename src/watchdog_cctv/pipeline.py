@@ -44,8 +44,13 @@ def run_frames(
     pre_seconds=2.0,
     post_seconds=1.0,
     metadata=None,
+    scene=None,
 ):
-    """frames yields (Frame, optional BGR image). Each run owns an isolated directory."""
+    """frames yields (Frame, optional BGR image). Each run owns an isolated directory.
+
+    scene: optional anomaly.StreamingScene, the owner-free alarm; its alerts are
+    merged with the ownership engine's.
+    """
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     engine = OwnershipEngine(rules, camera_id)
@@ -67,6 +72,8 @@ def run_frames(
         ):
             for frame, image in frames:
                 emitted = engine.update(frame)
+                if scene is not None:
+                    emitted += scene.observe(frame, image)
                 events.extend(emitted)
                 frame_count += 1
                 if first_timestamp is None:
@@ -103,6 +110,11 @@ def run_frames(
                     print(json.dumps({"alert": asdict(event)}), flush=True)
             if frame_count == 0:
                 raise ValueError("the source contained no readable frames")
+            if scene is not None:
+                for event in scene.finish():
+                    event.dispatch_timestamp = datetime.now(timezone.utc).isoformat()
+                    print(json.dumps({"alert": asdict(event)}), flush=True)
+                    events.append(event)
         status = "completed"
     except BaseException as error:
         error_message = str(error)
@@ -130,6 +142,7 @@ def run_frames(
             "elapsed_wall_seconds": round(perf_counter() - started, 4),
             "alert_count": len(events),
             "rules": asdict(rules),
+            "scene_policy": asdict(scene.alarm.policy) if scene is not None else None,
             "source": metadata or {},
         }
         write_json(output / "events.json", [asdict(event) for event in events])

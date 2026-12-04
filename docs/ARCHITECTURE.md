@@ -20,6 +20,9 @@ flowchart LR
     FSM["Alert FSM<br/>owned → deposited → guarded → alert"]:::done
     EVT["Event record<br/>events.json"]:::done
     CLIP["Evidence clip<br/>2 s before, 1 s after"]:::done
+    CLIPF["CLIP ViT-B/16 frame features<br/>4 fps → 1 per second"]:::done
+    SCENE["Causal scene-anomaly scorer<br/>MIL-trained on UCF-Crime"]:::done
+    SALARM["Scene alarm (owner-free)<br/>score ≥ threshold ≥ 2 s + person present"]:::done
     OPS(["Security operator"]):::todo
 
     CAM --> DET --> TRK
@@ -29,9 +32,15 @@ flowchart LR
     TRK --> FEAT --> LSTM -->|learned / hybrid binding| FSM
     FSM --> EVT --> OPS
     FSM --> CLIP --> OPS
+    CAM --> CLIPF --> SCENE --> SALARM
+    TRK -->|person present| SALARM
+    SALARM --> EVT
+    SALARM --> CLIP
 ```
 
 The rule-based scorer is the baseline. When the ST-LSTM is ready, it feeds the same FSM, so both can be compared under one alert policy.
+
+There are two independent alarm paths. The **owner alarm** (FSM) protects items whose owner was seen ("someone takes *your* bag"). The **scene alarm** (`anomaly.py`, added for [issue #1](https://github.com/Tanu1007/WatchDog/issues/1)) needs no owner. It scores each second of video for theft-like activity and alerts when that score stays high while a tracked person is present. This covers shoplifting, burglary and robbery, where no owner is on screen. Its alerts have `trigger_reason = "scene_theft_anomaly"`, `owner_track_id = null` and the most-present person as `actor_track_id`.
 
 ## 2. Alert state machine (as implemented in `engine.py`)
 
@@ -76,6 +85,8 @@ flowchart TB
     ST["stlstm.py<br/>PairwiseSTLSTM · metrics"]:::new
     S10["scripts/train_stlstm.py<br/>scripts/evaluate_stlstm.py"]:::new
     S11["scripts/evaluate_binding.py<br/>rules vs per-pair ST-LSTM"]:::new
+    AN["anomaly.py<br/>CLIP features · causal scorer · MIL loss · SceneAlarm"]:::new
+    S12["scripts/download_ucf_subset.py<br/>scripts/extract_ucf_features.py<br/>scripts/train_anomaly.py<br/>scripts/calibrate_anomaly.py"]:::new
     S1["scripts/download_virat.py"]:::new
     S2["scripts/virat_to_tracks.py"]:::new
     S3["scripts/extract_ucf.py"]:::new
@@ -102,6 +113,9 @@ flowchart TB
     S10 --> ST --> PW
     S11 --> ST
     S11 --> EVA
+    S12 --> AN
+    S7 --> AN
+    PIPE --> AN
 ```
 
 Blue nodes were added in this session (see [WORKLOG.md](WORKLOG.md)). `tracking.py` also gained `--imgsz`, open-vocabulary `--item-classes` (YOLO-World) and a fix for tracks that change class mid-sequence.
@@ -134,20 +148,23 @@ flowchart LR
     TJ -->|tune_rules.py| RS["tuned rule sets<br/>configs/*.json"]:::done
     RS --> EV
     UV -->|track_videos.py| UT["UCF tracks"]:::done
-    UT -->|evaluate_ucf.py| UA["alerts vs anomaly windows<br/>false alarms/hour, lead time"]:::todo
+    UT -->|evaluate_ucf.py| UA["alerts vs anomaly windows<br/>false alarms/hour, lead time"]:::done
+    UV -->|extract_ucf_features.py| UF["per-second CLIP features"]:::done
+    UF -->|train_anomaly.py × 5 folds<br/>calibrate_anomaly.py| AM["scene-anomaly scorer<br/>+ pooled threshold"]:::done
+    AM --> UA
     TJ -->|build_windows.py| WIN["60-frame pairwise windows<br/>14 features + 3 masks"]:::done
     WIN -->|train_stlstm.py| TR["ST-LSTM<br/>ownership + interaction"]:::done
     TR -->|evaluate_binding.py| PB["per-pair binding<br/>best score so far"]:::done
     PB -->|ScheduledBinder| FSMX["alert FSM with<br/>rules / learned / hybrid binding"]:::done
 ```
 
-UCF tracking is running; the UCF alert scoring is built and tested but not yet run on real tracks.
+UCF-Crime is used two ways. The official *train* split (video-level labels only) trains and calibrates the scene alarm. The *test* split (temporal windows) is used only for the final evaluation.
 
 ## 5. Datasets and what each provides
 
 | Dataset | Used for | Labels available | What it doesn't have |
 | --- | --- | --- | --- |
 | VIRAT Ground 2.0 + DIVA | Owner binding, interaction learning, tracking evaluation | Per-frame person and object boxes with IDs; 40 activity types incl. PickUp, SetDown, Object_Transfer, carrying | Theft events; bags are small and far from the camera |
-| UCF-Crime | Anomaly pretraining; alert timing and false-alarm evaluation | Video-level class (13 anomalies + normal); frame windows for the 290 test videos | Boxes or tracks (we generate them with YOLO) |
+| UCF-Crime | Scene-alarm training (train split, video-level labels); alert timing and false-alarm evaluation (test split) | Video-level class (13 anomalies + normal); frame windows for the 290 test videos | Boxes or tracks (we generate them with YOLO) |
 | PETS 2006 | Planned luggage benchmark | — | Unavailable (hosts offline) |
 | Campus footage | Planned fine-tuning | — | Out of scope for now |

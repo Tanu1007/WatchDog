@@ -1,0 +1,18 @@
+{
+ "members": [
+  "C:\\watchdog-data\\runs\\anomaly_n800\\fold0",
+  "C:\\watchdog-data\\runs\\anomaly_n800\\fold1",
+  "C:\\watchdog-data\\runs\\anomaly_n800\\fold2",
+  "C:\\watchdog-data\\runs\\anomaly_n800\\fold3",
+  "C:\\watchdog-data\\runs\\anomaly_n800\\fold4"
+ ],
+ "policy": {
+  "threshold": 0.817574,
+  "persistence_s": 2.0,
+  "clear_s": 2.0,
+  "smoothing_s": 3.0,
+  "require_person": true,
+  "realert_s": 30.0
+ },
+ "note": "mean of fold models; threshold calibrated on out-of-fold training Normal video (inner models); timing policy chosen on the UCF test split (see tuning.json)"
+}

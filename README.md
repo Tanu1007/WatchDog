@@ -46,6 +46,23 @@ This initial runner supports recorded, constant-frame-rate footage. Timestamps u
 
 The adapter follows Ultralytics' documented persistent-tracking interface. [Tracking documentation](https://docs.ultralytics.com/modes/track/) · [YOLO11 documentation](https://docs.ultralytics.com/models/yolo11/)
 
+## Owner-free theft alarm (UCF-Crime)
+
+The bag-owner rules only fire when the system saw who owned an item. A second alarm covers thefts with no visible owner (shoplifting, burglary, robbery). It is a causal scene-anomaly scorer on CLIP frame features, trained on real UCF-Crime CCTV footage with video-level labels. It alerts when the score stays high while a person is present. Both alarms write to the same `events.json` and evidence clips.
+
+```bash
+python -m pip install -e '.[vision,anomaly]'
+watchdog video --source data/sample.mp4 --model yolo11m.pt --device 0 --anomaly runs/exp6/l14_frame/ensemble_early30
+```
+
+The recommended model is the 5-fold ensemble that scores each second from whole-frame CLIP ViT-L/14 features plus CLIP ViT-B/16 features of enlarged crops around each detected person (YOLO11n), trained with all 800 UCF-Crime training Normal videos and re-alerting every 30 s. Its alarm timing is tuned for **early warning**: an alert up to 30 s before a theft's labelled start counts as catching it (`--early-warning 30` in `evaluate_ucf.py` and `tune_scene_alarm.py`). It alerts after 1 s above the threshold with 1 s smoothing; the threshold (0.825) still comes from training Normal video only, at 0.49 false alerts per hour there. On the UCF-Crime test split it catches 34 of 52 theft windows this way (nested cross-validated estimate 33.6), 23 of 52 by the strict count (alert inside the window), with 0 false alerts in 6 hours of Normal test video and 41 stray alerts inside theft videos. Early warnings are alerts before the labelled theft starts; some will be the build-up (approach, casing), others coincidence.
+
+The same model with the earlier timing (`--anomaly runs/exp6/l14_frame/ensemble_spike`) catches 26 of 52 by the strict count and 31 with early warning, with 55 stray alerts. It was chosen with the test results in view: on held-out training video it alerts on slightly fewer thefts (0.730 against 0.739), so these test numbers are optimistic. It needs both CLIP models (ViT-L/14 needs several times the compute per frame of ViT-B/16) and `yolo11n.pt` (downloaded automatically by Ultralytics on first use).
+
+The previous model (ViT-B/16 for both, 23 of 52 windows, 0.33 false alerts per hour) is still available: `--anomaly runs/exp/person/ensemble_realert30`.
+
+Training, calibration and results are in [docs/SETUP.md](docs/SETUP.md) (section 10b) and [docs/WORKLOG.md](docs/WORKLOG.md).
+
 ## Output files
 
 | Output | Contents |

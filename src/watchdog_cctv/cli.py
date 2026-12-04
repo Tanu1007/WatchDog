@@ -81,6 +81,11 @@ def parser():
                 help="override source FPS for constant-rate footage",
             )
             subcommand.add_argument("--camera-id", default="camera-1")
+            subcommand.add_argument(
+                "--anomaly",
+                type=Path,
+                help="train_anomaly run folder: adds the owner-free scene theft alarm",
+            )
             subcommand.add_argument("--pre-seconds", type=positive_number, default=2.0)
             subcommand.add_argument("--post-seconds", type=positive_number, default=1.0)
     subcommands.add_parser("config", help="print default rules as JSON")
@@ -126,6 +131,12 @@ def run_video(args, rules):
             args.imgsz,
             args.item_classes,
         )
+        scene = None
+        if args.anomaly is not None:
+            from .anomaly import StreamingScene
+
+            device = "cpu" if args.device == "cpu" else "cuda"
+            scene = StreamingScene(args.anomaly, device, args.camera_id)
         output = run_directory(args.output, "video")
         summary = run_frames(
             video_frames(capture, tracker, fps),
@@ -143,7 +154,9 @@ def run_video(args, rules):
                 "tracker": args.tracker,
                 "imgsz": args.imgsz,
                 "item_classes": args.item_classes,
+                "anomaly": str(args.anomaly) if args.anomaly else None,
             },
+            scene=scene,
         )
     finally:
         capture.release()

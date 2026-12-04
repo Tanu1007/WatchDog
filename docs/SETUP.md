@@ -214,6 +214,68 @@ python scripts\evaluate_virat.py --data $DATA --split validation --predictions "
 # evaluate_ucf.py takes the same --binding / --stlstm options
 ```
 
+## 10b. Owner-free theft alarm on UCF-Crime (issue #1)
+
+The bag-owner alarm only fires when it saw who carried an item. Shoplifting, burglary and robbery rarely show that, so a second alarm scores each second of video for theft-like activity. It is a causal temporal model on frozen CLIP features, trained on UCF-Crime's video-level labels (multiple-instance learning). Both alarms feed the same event output. See `src/watchdog_cctv/anomaly.py`.
+
+```powershell
+python -m pip install -e ".[vision,eval,stlstm,anomaly]"   # adds open_clip_torch
+
+# Theft-focused subset (≈32 GB) straight out of the remote zip; no 103 GB download. Resumable.
+python scripts\download_ucf_subset.py --output "$DATA\raw\ucf_crime" --workers 6
+# Best results: all 800 training Normal videos (+58 GB, ≈90 GB in total). Re-running only fetches what is missing.
+python scripts\download_ucf_subset.py --output "$DATA\raw\ucf_crime" --workers 6 --train-normal 800
+python scripts\build_manifest.py --data $DATA --verify     # works without UCF_Crimes.zip
+
+# Per-second CLIP ViT-B/16 features (≈70x real time per video on an RTX 5060; 4 threads)
+python scripts\extract_ucf_features.py --data $DATA --output "$DATA\features\ucf_clip_b16"
+
+# Official train split only, 5-fold cross-validation (≈1 min per fold on the GPU, fixed 20 epochs).
+# Each fold holds out a disjoint 20% of the training videos and saves their scores.
+foreach ($f in 0..4) { python scripts\train_anomaly.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --output "$DATA\runs\anomaly\fold$f" --fold $f }
+
+# One threshold for all folds: <= 0.5 false alerts/hour on the pooled out-of-fold training Normal
+# videos (240 videos, 18.7 h). Writes it into every fold's model.pt. The test split is never used.
+python scripts\calibrate_anomaly.py --runs (0..4 | % { "$DATA\runs\anomaly\fold$_" })
+
+# Evaluate on the test split: owner alarm, scene alarm, or both (needs the UCF tracks from section 8)
+python scripts\evaluate_ucf.py --data $DATA --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" `
+    --config configs\rules_virat_moderate.json --anomaly "$DATA\runs\anomaly\fold0" `
+    --features "$DATA\features\ucf_clip_b16" --alarms both --report "$DATA\eval\ucf_both_fold0.json"
+
+# Alarm timing + fold ensemble: 20 inner models (about 30 s each) for an out-of-fold ensemble threshold,
+# then the policy search with nested CV. Writes runs\anomaly\ensemble\ensemble.json.
+foreach ($k in 0..4) { foreach ($j in 0..4) { if ($k -ne $j) { python scripts\train_anomaly.py --data $DATA `
+    --features "$DATA\features\ucf_clip_b16" --output "$DATA\runs\anomaly\inner\k${k}_x$j" --fold $k --exclude-fold $j --seed (10*$k+$j) } } }
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\anomaly"
+# Chosen deployment: re-alert every 30 s (other timing searched); writes a separate ensemble folder
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\anomaly_n800" `
+    --fix realert_s=30 --output "$DATA\runs\anomaly_n800\tuning_realert30" --ensemble-dir "$DATA\runs\anomaly_n800\ensemble_realert30"
+
+# Live / recorded video with both alarms (an ensemble folder works anywhere a run folder does)
+# Default model (1 Dec): global CLIP + person-crop features. Extract person crops first:
+python scripts\extract_ucf_features.py --data $DATA --kind person --detector "$DATA\weights\yolo11n.pt" `
+    --output "$DATA\features\ucf_person_b16"
+# then run the whole plan (folds, calibration, inner models, timing, evaluation) resumably:
+python scripts\run_improvement_plan.py --data $DATA
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp\person\ensemble_realert30"
+
+# Default model since 3 Dec (user's choice after round 6): whole-frame CLIP ViT-L/14 + ViT-B/16 person crops.
+# Extract the ViT-L/14 whole-frame features, then run round 6 (idea 6 trains l14_frame) resumably:
+python scripts\extract_ucf_features.py --data $DATA --clip-model ViT-L-14 --pretrained openai `
+    --output "$DATA\features\ucf_clip_l14"
+python scripts\run_round6.py --data $DATA
+# then tune the timing for 30 s early warning (threshold still from training Normal video):
+python scripts\tune_scene_alarm.py --data $DATA --features "$DATA\features\ucf_clip_l14" "$DATA\features\ucf_person_b16" `
+    --predictions "$DATA\tracks\ucf_crime_yolo11m_640_botsort" --runs-root "$DATA\runs\exp6\l14_frame" `
+    --fix realert_s=30 --spike --early-warning 30 `
+    --output "$DATA\runs\exp6\l14_frame\tuning_early30" --ensemble-dir "$DATA\runs\exp6\l14_frame\ensemble_early30"
+watchdog video --source clip.mp4 --model yolo11m.pt --device 0 --anomaly "$DATA\runs\exp6\l14_frame\ensemble_early30"
+```
+
 ## 11. Git
 
 The repository is on `main`. `data/`, `weights/`, `runs/` and `*.pt` are ignored: never commit VIRAT data or weights trained on it (usage agreement). `.gitattributes` stores text with LF endings, so Windows and macOS/Linux clones match.

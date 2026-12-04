@@ -65,6 +65,14 @@ class EvaluationTests(unittest.TestCase):
         )
         self.assertEqual(false_alerts, [5.0, 30.0])
 
+    def test_score_alerts_early_warning(self):
+        events, false_alerts = evaluation.score_alerts(
+            [5.0, 30.0, 60.0], [(10.0, 20.0), (40.0, 50.0)], tolerance=1.0, early=10.0
+        )
+        # 5.0 is an early warning for the first window (10 s ahead counts); 30.0 for the second
+        self.assertEqual([(e["detected"], e["first_alert"]) for e in events], [(True, 5.0), (True, 30.0)])
+        self.assertEqual(false_alerts, [60.0])
+
 
 if __name__ == "__main__":
     unittest.main()
